@@ -2,9 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Core features are 100% offline; INTERNET & INSTALL_PACKAGES are only used when the user checks/downloads app updates -->
+    <!-- Core features are 100% offline; INTERNET is only used when the user checks for updates -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- App lock monitoring & overlay -->
     <uses-permission

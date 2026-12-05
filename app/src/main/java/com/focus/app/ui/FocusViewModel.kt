@@ -22,15 +22,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.io.File
 
 sealed class UpdateUiState {
     data object Idle : UpdateUiState()
     data object Checking : UpdateUiState()
     data class Available(val currentVersion: String, val release: ReleaseInfo) : UpdateUiState()
     data class UpToDate(val currentVersion: String) : UpdateUiState()
-    data class Downloading(val release: ReleaseInfo, val progressPercent: Int) : UpdateUiState()
-    data class ReadyToInstall(val release: ReleaseInfo, val apkFile: File) : UpdateUiState()
     data class Error(val message: String) : UpdateUiState()
 }
 
@@ -143,11 +140,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun checkForUpdates() {
-        if (_updateState.value is UpdateUiState.Checking ||
-            _updateState.value is UpdateUiState.Downloading
-        ) {
-            return
-        }
+        if (_updateState.value is UpdateUiState.Checking) return
         _updateState.value = UpdateUiState.Checking
         viewModelScope.launch {
             when (val res = AppUpdateManager.checkForUpdate(appContext)) {
@@ -164,39 +157,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun downloadAndInstallUpdate(release: ReleaseInfo) {
-        _updateState.value = UpdateUiState.Downloading(release, 0)
-        viewModelScope.launch {
-            val result = AppUpdateManager.downloadApk(
-                context = appContext,
-                downloadUrl = release.apkDownloadUrl,
-                expectedBytes = release.apkSizeBytes,
-                onProgress = { pct ->
-                    _updateState.value = UpdateUiState.Downloading(release, pct)
-                }
-            )
-            result.onSuccess { file ->
-                _updateState.value = UpdateUiState.ReadyToInstall(release, file)
-                if (AppUpdateManager.canInstallPackages(appContext)) {
-                    AppUpdateManager.launchApkInstaller(appContext, file)
-                } else {
-                    AppUpdateManager.openInstallPermissionSettings(appContext)
-                }
-            }.onFailure { err ->
-                _updateState.value = UpdateUiState.Error(err.message ?: "Download failed")
-            }
-        }
-    }
-
-    fun triggerPendingInstall() {
-        val state = _updateState.value
-        if (state is UpdateUiState.ReadyToInstall) {
-            if (AppUpdateManager.canInstallPackages(appContext)) {
-                AppUpdateManager.launchApkInstaller(appContext, state.apkFile)
-            } else {
-                AppUpdateManager.openInstallPermissionSettings(appContext)
-            }
-        }
+    fun openReleaseDownload(release: ReleaseInfo) {
+        AppUpdateManager.openUpdateDownload(appContext, release)
+        _updateState.value = UpdateUiState.Idle
     }
 
     fun dismissUpdateDialog() {
