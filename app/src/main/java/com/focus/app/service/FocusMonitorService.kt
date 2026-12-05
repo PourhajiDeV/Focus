@@ -9,22 +9,30 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.media.RingtoneManager
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.focus.app.FocusApplication
 import com.focus.app.R
 import com.focus.app.alarm.FocusAlarmScheduler
+import com.focus.app.data.ActiveSessionState
 import com.focus.app.data.FocusRepository
+import com.focus.app.data.SessionPhase
 import com.focus.app.data.SessionStatus
 import com.focus.app.ui.FocusLockActivity
 import com.focus.app.util.AllowedAppsHelper
 import com.focus.app.util.PermissionsHelper
 import com.focus.app.util.TimeFormatters
+import com.focus.app.widget.FocusWidgetProvider
 
 class FocusMonitorService : Service() {
 
@@ -49,17 +57,19 @@ class FocusMonitorService : Service() {
             val updated = repository.activeSession.value
 
             if (updated.remainingSeconds <= 0L) {
-                completeSessionAndNotify()
+                handlePhaseTimeout(updated)
                 return
             }
 
             if (updated.remainingSeconds != lastCountdownTickSecond) {
                 lastCountdownTickSecond = updated.remainingSeconds
                 val nm = getSystemService(NotificationManager::class.java)
-                nm.notify(NOTIFICATION_ID, buildNotification(updated.label, updated.remainingSeconds))
+                nm.notify(NOTIFICATION_ID, buildNotification(updated))
             }
 
-            enforcePhoneAndSmsOnlyLock()
+            if (updated.phase == SessionPhase.FOCUS) {
+                enforcePhoneAndSmsOnlyLock()
+            }
             handler.postDelayed(this, POLL_INTERVAL_MS)
         }
     }
@@ -67,7 +77,7 @@ class FocusMonitorService : Service() {
     override fun onCreate() {
         super.onCreate()
         repository = (application as FocusApplication).repository
-        allowedPackages = AllowedAppsHelper.getAllowedPackages(this)
+        refreshAllowedPackages()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -82,25 +92,29 @@ class FocusMonitorService : Service() {
                 val dndEnabled = intent.getBooleanExtra(EXTRA_DND_ENABLED, true)
                 val alarmIdRaw = intent.getLongExtra(EXTRA_ALARM_ID, -1L)
                 val alarmId = if (alarmIdRaw > 0L) alarmIdRaw else null
+                val isCycleMode = intent.getBooleanExtra(EXTRA_CYCLE_MODE, false)
+                val totalRounds = intent.getIntExtra(EXTRA_CYCLE_ROUNDS, 1)
+                val breakMinutes = intent.getIntExtra(EXTRA_BREAK_MINUTES, 5)
 
-                allowedPackages = AllowedAppsHelper.getAllowedPackages(this)
+                refreshAllowedPackages()
                 val active = repository.startActiveSession(
                     label = label,
                     durationMinutes = durationMinutes,
                     soundEnabled = soundEnabled,
                     vibrateEnabled = vibrateEnabled,
                     dndEnabled = dndEnabled,
-                    alarmId = alarmId
+                    alarmId = alarmId,
+                    isCycleMode = isCycleMode,
+                    totalRounds = totalRounds,
+                    breakMinutes = breakMinutes
                 )
                 if (active.dndEnabled) {
                     enableFocusDnd()
                 }
-                startForeground(
-                    NOTIFICATION_ID,
-                    buildNotification(active.label, active.remainingSeconds)
-                )
+                startForeground(NOTIFICATION_ID, buildNotification(active))
                 startLoop()
                 bringLockScreenToFront(force = true)
+                FocusWidgetProvider.refreshAllWidgets(this)
             }
 
             ACTION_RESUME_SESSION, null -> {
@@ -109,26 +123,52 @@ class FocusMonitorService : Service() {
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                allowedPackages = AllowedAppsHelper.getAllowedPackages(this)
-                if (active.dndEnabled) {
+                refreshAllowedPackages()
+                if (active.dndEnabled && active.phase == SessionPhase.FOCUS) {
                     enableFocusDnd()
                 }
-                startForeground(
-                    NOTIFICATION_ID,
-                    buildNotification(active.label, active.remainingSeconds)
-                )
+                startForeground(NOTIFICATION_ID, buildNotification(active))
                 startLoop()
+                FocusWidgetProvider.refreshAllWidgets(this)
+            }
+
+            ACTION_SKIP_BREAK -> {
+                val active = repository.activeSession.value
+                if (active.isActive && active.phase == SessionPhase.BREAK) {
+                    val nextRound = repository.startNextFocusRound()
+                    if (nextRound != null) {
+                        refreshAllowedPackages()
+                        if (nextRound.dndEnabled) enableFocusDnd()
+                        playTransitionCue(nextRound.soundEnabled, nextRound.vibrateEnabled)
+                        val nm = getSystemService(NotificationManager::class.java)
+                        nm.notify(NOTIFICATION_ID, buildNotification(nextRound))
+                        bringLockScreenToFront(force = true)
+                        FocusWidgetProvider.refreshAllWidgets(this)
+                    }
+                }
+            }
+
+            ACTION_REFRESH_ALLOWED -> {
+                refreshAllowedPackages()
             }
 
             ACTION_CANCEL_SESSION -> {
                 val reason = intent.getStringExtra(EXTRA_CANCEL_REASON) ?: ""
                 repository.finishActiveSession(SessionStatus.CANCELLED, reason)
                 restoreDndIfNeeded()
+                FocusWidgetProvider.refreshAllWidgets(this)
                 stopFocusMonitoring()
             }
         }
 
         return START_STICKY
+    }
+
+    private fun refreshAllowedPackages() {
+        allowedPackages = AllowedAppsHelper.getAllowedPackages(
+            this,
+            repository.preferences.value.extraAllowedPackages
+        )
     }
 
     private fun startLoop() {
@@ -147,10 +187,59 @@ class FocusMonitorService : Service() {
         stopSelf()
     }
 
+    private fun handlePhaseTimeout(state: ActiveSessionState) {
+        if (state.isCycleMode && state.phase == SessionPhase.FOCUS && state.currentRound < state.totalRounds) {
+            val breakState = repository.startBreakPhase()
+            if (breakState != null) {
+                restoreDndIfNeeded()
+                playTransitionCue(breakState.soundEnabled, breakState.vibrateEnabled)
+                val nm = getSystemService(NotificationManager::class.java)
+                nm.notify(NOTIFICATION_ID, buildNotification(breakState))
+                FocusWidgetProvider.refreshAllWidgets(this)
+                handler.postDelayed(monitorRunnable, POLL_INTERVAL_MS)
+                return
+            }
+        } else if (state.isCycleMode && state.phase == SessionPhase.BREAK) {
+            val nextRound = repository.startNextFocusRound()
+            if (nextRound != null) {
+                refreshAllowedPackages()
+                if (nextRound.dndEnabled) enableFocusDnd()
+                playTransitionCue(nextRound.soundEnabled, nextRound.vibrateEnabled)
+                val nm = getSystemService(NotificationManager::class.java)
+                nm.notify(NOTIFICATION_ID, buildNotification(nextRound))
+                bringLockScreenToFront(force = true)
+                FocusWidgetProvider.refreshAllWidgets(this)
+                handler.postDelayed(monitorRunnable, POLL_INTERVAL_MS)
+                return
+            }
+        }
+
+        completeSessionAndNotify()
+    }
+
+    private fun playTransitionCue(soundEnabled: Boolean, vibrateEnabled: Boolean) {
+        if (soundEnabled) {
+            runCatching {
+                val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                RingtoneManager.getRingtone(this, uri)?.play()
+            }
+        }
+        if (vibrateEnabled) {
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            }
+            vibrator.vibrate(VibrationEffect.createOneShot(400L, VibrationEffect.DEFAULT_AMPLITUDE))
+        }
+    }
+
     private fun completeSessionAndNotify() {
         val active = repository.activeSession.value
         val savedSession = repository.finishActiveSession(SessionStatus.COMPLETED)
         restoreDndIfNeeded()
+        FocusWidgetProvider.refreshAllWidgets(this)
         isMonitoring = false
         handler.removeCallbacks(monitorRunnable)
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -212,7 +301,6 @@ class FocusMonitorService : Service() {
 
         if (latestPackage != null) return latestPackage
 
-        // Fallback if no event occurred inside the short window
         val stats = usageStatsManager.queryUsageStats(
             UsageStatsManager.INTERVAL_DAILY,
             endTime - 60_000L,
@@ -268,7 +356,7 @@ class FocusMonitorService : Service() {
         }
     }
 
-    private fun buildNotification(label: String, remainingSeconds: Long): Notification {
+    private fun buildNotification(state: ActiveSessionState): Notification {
         val lockIntent = Intent(this, FocusLockActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
@@ -280,21 +368,61 @@ class FocusMonitorService : Service() {
         )
 
         val isPersian = repository.preferences.value.isPersian
-        val contentText = if (isPersian) {
-            "قفل تمرکز فعال است. تلفن و پیامک باز هستند."
+        val countdown = TimeFormatters.formatCountdown(state.remainingSeconds)
+
+        val title = if (state.isCycleMode) {
+            val roundTag = if (isPersian) {
+                "دور ${state.currentRound}/${state.totalRounds}"
+            } else {
+                "Round ${state.currentRound}/${state.totalRounds}"
+            }
+            val phaseTag = if (state.phase == SessionPhase.BREAK) {
+                if (isPersian) "استراحت" else "Break"
+            } else {
+                state.label
+            }
+            "$phaseTag ($roundTag) - $countdown"
         } else {
-            "Focus Lock active. Phone & SMS allowed."
+            "${state.label} - $countdown"
         }
 
-        return NotificationCompat.Builder(this, FocusApplication.CHANNEL_TIMER)
+        val contentText = if (state.phase == SessionPhase.BREAK) {
+            if (isPersian) {
+                "زمان استراحت است. گوشی موقتاً باز است."
+            } else {
+                "Break time. Apps temporarily unlocked."
+            }
+        } else {
+            if (isPersian) {
+                "قفل تمرکز فعال است. تلفن و پیامک باز هستند."
+            } else {
+                "Focus Lock active. Phone & SMS allowed."
+            }
+        }
+
+        val builder = NotificationCompat.Builder(this, FocusApplication.CHANNEL_TIMER)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("$label - ${TimeFormatters.formatCountdown(remainingSeconds)}")
+            .setContentTitle(title)
             .setContentText(contentText)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setContentIntent(pendingIntent)
-            .build()
+
+        if (state.phase == SessionPhase.BREAK) {
+            val skipIntent = Intent(this, FocusMonitorService::class.java).apply {
+                action = ACTION_SKIP_BREAK
+            }
+            val skipPending = PendingIntent.getService(
+                this,
+                NOTIFICATION_ID + 2,
+                skipIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(0, if (isPersian) "رد کردن استراحت" else "Skip Break", skipPending)
+        }
+
+        return builder.build()
     }
 
     override fun onDestroy() {
@@ -307,6 +435,8 @@ class FocusMonitorService : Service() {
         const val ACTION_START_SESSION = "com.focus.app.ACTION_START_SESSION"
         const val ACTION_RESUME_SESSION = "com.focus.app.ACTION_RESUME_SESSION"
         const val ACTION_CANCEL_SESSION = "com.focus.app.ACTION_CANCEL_SESSION"
+        const val ACTION_SKIP_BREAK = "com.focus.app.ACTION_SKIP_BREAK"
+        const val ACTION_REFRESH_ALLOWED = "com.focus.app.ACTION_REFRESH_ALLOWED"
 
         const val EXTRA_LABEL = "extra_label"
         const val EXTRA_DURATION_MINUTES = "extra_duration_minutes"
@@ -315,6 +445,9 @@ class FocusMonitorService : Service() {
         const val EXTRA_DND_ENABLED = "extra_dnd_enabled"
         const val EXTRA_ALARM_ID = "extra_alarm_id"
         const val EXTRA_CANCEL_REASON = "extra_cancel_reason"
+        const val EXTRA_CYCLE_MODE = "extra_cycle_mode"
+        const val EXTRA_CYCLE_ROUNDS = "extra_cycle_rounds"
+        const val EXTRA_BREAK_MINUTES = "extra_break_minutes"
 
         private const val NOTIFICATION_ID = 1001
         private const val POLL_INTERVAL_MS = 450L

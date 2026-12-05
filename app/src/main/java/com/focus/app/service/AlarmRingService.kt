@@ -46,6 +46,9 @@ class AlarmRingService : Service() {
         val soundEnabled = intent?.getBooleanExtra(FocusAlarmScheduler.EXTRA_SOUND_ENABLED, true) ?: true
         val vibrateEnabled = intent?.getBooleanExtra(FocusAlarmScheduler.EXTRA_VIBRATE_ENABLED, true) ?: true
         val dndEnabled = intent?.getBooleanExtra(FocusAlarmScheduler.EXTRA_DND_ENABLED, true) ?: true
+        val cycleEnabled = intent?.getBooleanExtra(FocusAlarmScheduler.EXTRA_CYCLE_ENABLED, false) ?: false
+        val cycleRounds = intent?.getIntExtra(FocusAlarmScheduler.EXTRA_CYCLE_ROUNDS, 4) ?: 4
+        val breakMinutes = intent?.getIntExtra(FocusAlarmScheduler.EXTRA_BREAK_MINUTES, 5) ?: 5
 
         val activityIntent = Intent(this, AlarmRingActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -57,6 +60,9 @@ class AlarmRingService : Service() {
             putExtra(FocusAlarmScheduler.EXTRA_SOUND_ENABLED, soundEnabled)
             putExtra(FocusAlarmScheduler.EXTRA_VIBRATE_ENABLED, vibrateEnabled)
             putExtra(FocusAlarmScheduler.EXTRA_DND_ENABLED, dndEnabled)
+            putExtra(FocusAlarmScheduler.EXTRA_CYCLE_ENABLED, cycleEnabled)
+            putExtra(FocusAlarmScheduler.EXTRA_CYCLE_ROUNDS, cycleRounds)
+            putExtra(FocusAlarmScheduler.EXTRA_BREAK_MINUTES, breakMinutes)
         }
 
         val fullScreenPendingIntent = PendingIntent.getActivity(

@@ -18,6 +18,7 @@ import android.text.TextUtils
 import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
 import com.focus.app.R
+import com.focus.app.data.DailyFocusPoint
 import com.focus.app.data.FocusSession
 import com.focus.app.data.FocusStats
 import com.focus.app.data.SessionStatus
@@ -120,6 +121,39 @@ object ShareCardGenerator {
         )
 
         launchShareIntent(context, bitmap, plainText, "focus_summary.png", isPersian)
+    }
+
+    fun shareWeeklySummary(
+        context: Context,
+        stats: FocusStats,
+        weeklyPoints: List<DailyFocusPoint>,
+        isPersian: Boolean = false
+    ) {
+        val weeklyText = TimeFormatters.formatMinutesSummary(stats.weeklyMinutesTotal, isPersian)
+        val plainText = if (isPersian) {
+            buildString {
+                append("گزارش هفتگی تمرکز (Focus - اختصاصی هانیه)\n")
+                append("مجموع ۷ روز اخیر: $weeklyText\n")
+                append("تکمیل‌شده: ${stats.completedCount}\n")
+                append("توالی: ${stats.currentStreakDays} روز")
+            }
+        } else {
+            buildString {
+                append("Weekly Focus Report (Exclusive for Hanieh)\n")
+                append("Last 7 Days: $weeklyText\n")
+                append("Completed: ${stats.completedCount}\n")
+                append("Streak: ${stats.currentStreakDays} day(s)")
+            }
+        }
+
+        val bitmap = renderWeeklyBitmap(
+            context = context,
+            stats = stats,
+            weeklyPoints = weeklyPoints,
+            weeklyText = weeklyText,
+            isPersian = isPersian
+        )
+        launchShareIntent(context, bitmap, plainText, "focus_weekly.png", isPersian)
     }
 
     private fun launchShareIntent(
@@ -526,5 +560,233 @@ object ShareCardGenerator {
 
         canvas.drawText(value, centerX, topY + 76f, valPaint)
         canvas.drawText(label, centerX, topY + 124f, lblPaint)
+    }
+
+    private fun renderWeeklyBitmap(
+        context: Context,
+        stats: FocusStats,
+        weeklyPoints: List<DailyFocusPoint>,
+        weeklyText: String,
+        isPersian: Boolean
+    ): Bitmap {
+        val width = 1080
+        val height = 1350
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        val regularTypeface = if (isPersian) {
+            ResourcesCompat.getFont(context, R.font.vazirmatn_regular) ?: Typeface.DEFAULT
+        } else {
+            Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+        }
+        val boldTypeface = if (isPersian) {
+            ResourcesCompat.getFont(context, R.font.vazirmatn_bold) ?: Typeface.DEFAULT_BOLD
+        } else {
+            Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        }
+
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, width.toFloat(), height.toFloat(),
+                intArrayOf(
+                    Color.parseColor("#041215"),
+                    Color.parseColor("#0B2A30"),
+                    Color.parseColor("#06181C")
+                ),
+                floatArrayOf(0f, 0.55f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+
+        val cardRect = RectF(72f, 96f, width - 72f, height - 96f)
+        val innerLeft = cardRect.left + 60f
+        val innerRight = cardRect.right - 60f
+        val innerWidth = innerRight - innerLeft
+
+        val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#CC0D2328")
+        }
+        canvas.drawRoundRect(cardRect, 56f, 56f, cardPaint)
+
+        val cardBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+            color = Color.parseColor("#552DD4BF")
+        }
+        canvas.drawRoundRect(cardRect, 56f, 56f, cardBorderPaint)
+
+        // Header
+        val iconCx = innerLeft + 44f
+        val iconCy = 204f
+        val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 10f
+            strokeCap = Paint.Cap.ROUND
+            color = Color.parseColor("#2DD4BF")
+        }
+        canvas.drawArc(
+            RectF(iconCx - 36f, iconCy - 36f, iconCx + 36f, iconCy + 36f),
+            -60f,
+            300f,
+            false,
+            ringPaint
+        )
+        canvas.drawCircle(iconCx, iconCy, 11f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#ECFEFF")
+        })
+        canvas.drawText("FOCUS", iconCx + 66f, 218f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#ECFEFF")
+            textSize = 42f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            letterSpacing = 0.16f
+        })
+
+        val heartCx = innerRight - 20f
+        drawVectorHeart(canvas, heartCx, 204f, 17f, Color.parseColor("#FB7185"))
+        canvas.drawText(
+            if (isPersian) "اختصاصی هانیه" else "For Hanieh",
+            heartCx - 34f,
+            213f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#A5F3FC")
+                textSize = 27f
+                textAlign = Paint.Align.RIGHT
+                typeface = boldTypeface
+            }
+        )
+
+        // Headline & Hero Weekly Total
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#14E0D4")
+            textSize = 30f
+            typeface = boldTypeface
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(
+            if (isPersian) "گزارش ۷ روز اخیر" else "LAST 7 DAYS REPORT",
+            width / 2f,
+            328f,
+            headerPaint
+        )
+
+        val totalPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#ECFEFF")
+            textSize = 66f
+            typeface = boldTypeface
+            textAlign = Paint.Align.CENTER
+        }
+        while (totalPaint.measureText(weeklyText) > innerWidth && totalPaint.textSize > 28f) {
+            totalPaint.textSize -= 2f
+        }
+        canvas.drawText(weeklyText, width / 2f, 412f, totalPaint)
+
+        // 7-day Bar Chart Box
+        val chartBox = RectF(innerLeft, 480f, innerRight, 960f)
+        canvas.drawRoundRect(
+            chartBox,
+            32f,
+            32f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#0F2A31") }
+        )
+
+        val points = if (weeklyPoints.size == 7) weeklyPoints else List(7) {
+            DailyFocusPoint("-", 0L, it == 6)
+        }
+        val maxMins = (points.maxOfOrNull { it.minutes } ?: 0L).coerceAtLeast(30L)
+        val slotW = (chartBox.width() - 64f) / 7f
+        val barAreaBottom = chartBox.bottom - 76f
+        val barAreaMaxH = chartBox.height() - 160f
+
+        points.forEachIndexed { idx, point ->
+            val cx = chartBox.left + 32f + slotW * (idx + 0.5f)
+            val ratio = (point.minutes.toFloat() / maxMins.toFloat()).coerceIn(0f, 1f)
+            val barH = (barAreaMaxH * ratio).coerceAtLeast(10f)
+            val barW = min(52f, slotW * 0.52f)
+
+            val barColor = if (point.isToday) {
+                Color.parseColor("#14E0D4")
+            } else if (point.minutes > 0L) {
+                Color.parseColor("#2DD4BF")
+            } else {
+                Color.parseColor("#1B454F")
+            }
+
+            canvas.drawRoundRect(
+                RectF(cx - barW / 2f, barAreaBottom - barH, cx + barW / 2f, barAreaBottom),
+                14f,
+                14f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = barColor }
+            )
+
+            if (point.minutes > 0L) {
+                canvas.drawText(
+                    "${point.minutes}",
+                    cx,
+                    barAreaBottom - barH - 14f,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.parseColor("#A5F3FC")
+                        textSize = 22f
+                        textAlign = Paint.Align.CENTER
+                        typeface = boldTypeface
+                    }
+                )
+            }
+
+            canvas.drawText(
+                point.dayLabel,
+                cx,
+                chartBox.bottom - 28f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = if (point.isToday) Color.parseColor("#14E0D4") else Color.parseColor("#8FBEC2")
+                    textSize = 24f
+                    textAlign = Paint.Align.CENTER
+                    typeface = boldTypeface
+                }
+            )
+        }
+
+        // Bottom 3-column stats bar
+        val statsBox = RectF(innerLeft, 1018f, innerRight, 1188f)
+        canvas.drawRoundRect(
+            statsBox,
+            32f,
+            32f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#113038") }
+        )
+
+        val colW = statsBox.width() / 3f
+        drawStatColumn(
+            canvas,
+            statsBox.left + colW * 0.5f,
+            statsBox.top,
+            colW - 24f,
+            TimeFormatters.formatMinutesSummary(stats.todayMinutes, isPersian),
+            if (isPersian) "امروز" else "TODAY",
+            boldTypeface,
+            regularTypeface
+        )
+        drawStatColumn(
+            canvas,
+            statsBox.left + colW * 1.5f,
+            statsBox.top,
+            colW - 24f,
+            "${stats.completedCount}",
+            if (isPersian) "تکمیل‌شده" else "COMPLETED",
+            boldTypeface,
+            regularTypeface
+        )
+        drawStatColumn(
+            canvas,
+            statsBox.left + colW * 2.5f,
+            statsBox.top,
+            colW - 24f,
+            if (isPersian) "${stats.currentStreakDays} روز" else "${stats.currentStreakDays}d",
+            if (isPersian) "توالی" else "STREAK",
+            boldTypeface,
+            regularTypeface
+        )
+
+        return bitmap
     }
 }

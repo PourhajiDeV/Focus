@@ -29,6 +29,9 @@ class AlarmReceiver : BroadcastReceiver() {
             val soundEnabled = intent.getBooleanExtra(FocusAlarmScheduler.EXTRA_SOUND_ENABLED, true)
             val vibrateEnabled = intent.getBooleanExtra(FocusAlarmScheduler.EXTRA_VIBRATE_ENABLED, true)
             val dndEnabled = intent.getBooleanExtra(FocusAlarmScheduler.EXTRA_DND_ENABLED, true)
+            val cycleEnabled = intent.getBooleanExtra(FocusAlarmScheduler.EXTRA_CYCLE_ENABLED, false)
+            val cycleRounds = intent.getIntExtra(FocusAlarmScheduler.EXTRA_CYCLE_ROUNDS, 4)
+            val breakMinutes = intent.getIntExtra(FocusAlarmScheduler.EXTRA_BREAK_MINUTES, 5)
 
             val app = context.applicationContext as FocusApplication
             val repo = app.repository
@@ -53,6 +56,9 @@ class AlarmReceiver : BroadcastReceiver() {
                 putExtra(FocusAlarmScheduler.EXTRA_SOUND_ENABLED, soundEnabled)
                 putExtra(FocusAlarmScheduler.EXTRA_VIBRATE_ENABLED, vibrateEnabled)
                 putExtra(FocusAlarmScheduler.EXTRA_DND_ENABLED, dndEnabled)
+                putExtra(FocusAlarmScheduler.EXTRA_CYCLE_ENABLED, cycleEnabled)
+                putExtra(FocusAlarmScheduler.EXTRA_CYCLE_ROUNDS, cycleRounds)
+                putExtra(FocusAlarmScheduler.EXTRA_BREAK_MINUTES, breakMinutes)
             }
             ContextCompat.startForegroundService(context, serviceIntent)
         } finally {

@@ -5,7 +5,9 @@ import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -52,43 +54,121 @@ class FocusRepository(context: Context) {
         soundEnabled: Boolean,
         vibrateEnabled: Boolean,
         dndEnabled: Boolean,
-        alarmId: Long? = null
+        alarmId: Long? = null,
+        isCycleMode: Boolean = false,
+        totalRounds: Int = 1,
+        breakMinutes: Int = 5
     ): ActiveSessionState {
         val now = System.currentTimeMillis()
-        val plannedSeconds = durationMinutes.coerceAtLeast(1) * 60L
-        val endAt = now + plannedSeconds * 1000L
+        val rounds = if (isCycleMode) totalRounds.coerceIn(2, 8) else 1
+        val safeBreak = breakMinutes.coerceIn(1, 30)
+        val roundFocusMinutes = durationMinutes.coerceAtLeast(1)
+        val phaseSeconds = roundFocusMinutes * 60L
+        val endAt = now + phaseSeconds * 1000L
 
         prefs.edit()
             .putBoolean(KEY_ACTIVE, true)
             .putString(KEY_ACTIVE_LABEL, label)
-            .putLong(KEY_ACTIVE_PLANNED_SEC, plannedSeconds)
+            .putLong(KEY_ACTIVE_PLANNED_SEC, phaseSeconds)
             .putLong(KEY_ACTIVE_START, now)
+            .putLong(KEY_ACTIVE_PHASE_START, now)
             .putLong(KEY_ACTIVE_END, endAt)
             .putBoolean(KEY_ACTIVE_SOUND, soundEnabled)
             .putBoolean(KEY_ACTIVE_VIBRATE, vibrateEnabled)
             .putBoolean(KEY_ACTIVE_DND, dndEnabled)
             .putLong(KEY_ACTIVE_ALARM_ID, alarmId ?: -1L)
+            .putBoolean(KEY_ACTIVE_CYCLE_MODE, isCycleMode)
+            .putInt(KEY_ACTIVE_CURRENT_ROUND, 1)
+            .putInt(KEY_ACTIVE_TOTAL_ROUNDS, rounds)
+            .putInt(KEY_ACTIVE_FOCUS_PER_ROUND, roundFocusMinutes)
+            .putInt(KEY_ACTIVE_BREAK_PER_ROUND, safeBreak)
+            .putString(KEY_ACTIVE_PHASE, SessionPhase.FOCUS.name)
+            .putLong(KEY_ACTIVE_ACCUMULATED_FOCUS_SEC, 0L)
             .apply()
 
         val state = ActiveSessionState(
             isActive = true,
             label = label,
-            plannedDurationSeconds = plannedSeconds,
-            remainingSeconds = plannedSeconds,
+            plannedDurationSeconds = phaseSeconds,
+            remainingSeconds = phaseSeconds,
             startedAtMillis = now,
             endAtMillis = endAt,
             soundEnabled = soundEnabled,
             vibrateEnabled = vibrateEnabled,
             dndEnabled = dndEnabled,
-            alarmId = alarmId
+            alarmId = alarmId,
+            isCycleMode = isCycleMode,
+            currentRound = 1,
+            totalRounds = rounds,
+            focusMinutesPerRound = roundFocusMinutes,
+            breakMinutesPerRound = safeBreak,
+            phase = SessionPhase.FOCUS,
+            accumulatedFocusSeconds = 0L
+        )
+        _activeSession.value = state
+        return state
+    }
+
+    fun startBreakPhase(): ActiveSessionState? {
+        val current = loadActiveSession()
+        if (!current.isActive || !current.isCycleMode) return null
+
+        val now = System.currentTimeMillis()
+        val updatedAccumulated = current.accumulatedFocusSeconds + (current.focusMinutesPerRound * 60L)
+        val breakSeconds = current.breakMinutesPerRound * 60L
+        val endAt = now + breakSeconds * 1000L
+
+        prefs.edit()
+            .putLong(KEY_ACTIVE_PLANNED_SEC, breakSeconds)
+            .putLong(KEY_ACTIVE_PHASE_START, now)
+            .putLong(KEY_ACTIVE_END, endAt)
+            .putString(KEY_ACTIVE_PHASE, SessionPhase.BREAK.name)
+            .putLong(KEY_ACTIVE_ACCUMULATED_FOCUS_SEC, updatedAccumulated)
+            .apply()
+
+        val state = current.copy(
+            plannedDurationSeconds = breakSeconds,
+            remainingSeconds = breakSeconds,
+            endAtMillis = endAt,
+            phase = SessionPhase.BREAK,
+            accumulatedFocusSeconds = updatedAccumulated
+        )
+        _activeSession.value = state
+        return state
+    }
+
+    fun startNextFocusRound(): ActiveSessionState? {
+        val current = loadActiveSession()
+        if (!current.isActive || !current.isCycleMode) return null
+
+        val nextRound = current.currentRound + 1
+        if (nextRound > current.totalRounds) return null
+
+        val now = System.currentTimeMillis()
+        val focusSeconds = current.focusMinutesPerRound * 60L
+        val endAt = now + focusSeconds * 1000L
+
+        prefs.edit()
+            .putLong(KEY_ACTIVE_PLANNED_SEC, focusSeconds)
+            .putLong(KEY_ACTIVE_PHASE_START, now)
+            .putLong(KEY_ACTIVE_END, endAt)
+            .putInt(KEY_ACTIVE_CURRENT_ROUND, nextRound)
+            .putString(KEY_ACTIVE_PHASE, SessionPhase.FOCUS.name)
+            .apply()
+
+        val state = current.copy(
+            plannedDurationSeconds = focusSeconds,
+            remainingSeconds = focusSeconds,
+            endAtMillis = endAt,
+            currentRound = nextRound,
+            phase = SessionPhase.FOCUS
         )
         _activeSession.value = state
         return state
     }
 
     fun updateActiveRemainingSeconds() {
-        val current = loadActiveSession()
-        _activeSession.value = current
+        _activeSession.value = loadActiveSession()
     }
 
     fun finishActiveSession(
@@ -99,18 +179,33 @@ class FocusRepository(context: Context) {
         if (!current.isActive) return null
 
         val now = System.currentTimeMillis()
-        val elapsedSeconds = ((now - current.startedAtMillis) / 1000L)
-            .coerceIn(1L, current.plannedDurationSeconds)
-        val actualSeconds = if (status == SessionStatus.COMPLETED) {
-            current.plannedDurationSeconds
+        val totalPlannedMinutes = if (current.isCycleMode) {
+            current.focusMinutesPerRound * current.totalRounds
         } else {
-            elapsedSeconds
+            current.focusMinutesPerRound.coerceAtLeast(1)
+        }
+
+        val phaseStart = prefs.getLong(KEY_ACTIVE_PHASE_START, current.startedAtMillis)
+        val currentRoundFocusElapsed = if (current.phase == SessionPhase.FOCUS) {
+            ((now - phaseStart) / 1000L).coerceIn(0L, current.focusMinutesPerRound * 60L)
+        } else {
+            0L
+        }
+
+        val actualFocusSeconds = if (status == SessionStatus.COMPLETED) {
+            if (current.isCycleMode) {
+                current.totalRounds * current.focusMinutesPerRound * 60L
+            } else {
+                current.plannedDurationSeconds
+            }
+        } else {
+            (current.accumulatedFocusSeconds + currentRoundFocusElapsed).coerceAtLeast(1L)
         }
 
         val session = FocusSession(
             label = current.label,
-            plannedDurationMinutes = (current.plannedDurationSeconds / 60L).toInt().coerceAtLeast(1),
-            actualDurationSeconds = actualSeconds,
+            plannedDurationMinutes = totalPlannedMinutes,
+            actualDurationSeconds = actualFocusSeconds,
             startedAtMillis = current.startedAtMillis,
             endedAtMillis = now,
             status = status,
@@ -142,8 +237,16 @@ class FocusRepository(context: Context) {
             .remove(KEY_ACTIVE_LABEL)
             .remove(KEY_ACTIVE_PLANNED_SEC)
             .remove(KEY_ACTIVE_START)
+            .remove(KEY_ACTIVE_PHASE_START)
             .remove(KEY_ACTIVE_END)
             .remove(KEY_ACTIVE_ALARM_ID)
+            .remove(KEY_ACTIVE_CYCLE_MODE)
+            .remove(KEY_ACTIVE_CURRENT_ROUND)
+            .remove(KEY_ACTIVE_TOTAL_ROUNDS)
+            .remove(KEY_ACTIVE_FOCUS_PER_ROUND)
+            .remove(KEY_ACTIVE_BREAK_PER_ROUND)
+            .remove(KEY_ACTIVE_PHASE)
+            .remove(KEY_ACTIVE_ACCUMULATED_FOCUS_SEC)
             .apply()
     }
 
@@ -209,8 +312,79 @@ class FocusRepository(context: Context) {
             .putBoolean(KEY_DEFAULT_SOUND, next.defaultSoundEnabled)
             .putBoolean(KEY_DEFAULT_VIBRATE, next.defaultVibrateEnabled)
             .putBoolean(KEY_DEFAULT_DND, next.defaultDndEnabled)
+            .putBoolean(KEY_ANTI_IMPULSE_GUARD, next.antiImpulseGuardEnabled)
+            .putStringSet(KEY_EXTRA_ALLOWED_PACKAGES, next.extraAllowedPackages)
             .apply()
         _preferences.value = next
+    }
+
+    fun getLast7DaysPoints(isPersian: Boolean): List<DailyFocusPoint> {
+        val allSessions = _sessions.value
+        val result = mutableListOf<DailyFocusPoint>()
+        val cal = Calendar.getInstance()
+        val enFormat = SimpleDateFormat("EEE", Locale.US)
+
+        for (daysAgo in 6 downTo 0) {
+            val dayCal = (cal.clone() as Calendar).apply {
+                add(Calendar.DAY_OF_YEAR, -daysAgo)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            val start = dayCal.timeInMillis
+            val end = start + 86_400_000L
+
+            val daySeconds = allSessions
+                .filter { it.startedAtMillis in start until end }
+                .sumOf { it.actualDurationSeconds }
+
+            val label = if (isPersian) {
+                when (dayCal.get(Calendar.DAY_OF_WEEK)) {
+                    Calendar.SATURDAY -> "ش"
+                    Calendar.SUNDAY -> "ی"
+                    Calendar.MONDAY -> "د"
+                    Calendar.TUESDAY -> "س"
+                    Calendar.WEDNESDAY -> "چ"
+                    Calendar.THURSDAY -> "پ"
+                    Calendar.FRIDAY -> "ج"
+                    else -> ""
+                }
+            } else {
+                enFormat.format(dayCal.time)
+            }
+
+            result.add(
+                DailyFocusPoint(
+                    dayLabel = label,
+                    minutes = daySeconds / 60L,
+                    isToday = daysAgo == 0
+                )
+            )
+        }
+        return result
+    }
+
+    fun getTopicBreakdown(): List<TopicFocusStat> {
+        val allSessions = _sessions.value
+        if (allSessions.isEmpty()) return emptyList()
+        val byLabel = HashMap<String, Long>()
+        var grandSeconds = 0L
+        for (s in allSessions) {
+            val prev = byLabel[s.label] ?: 0L
+            byLabel[s.label] = prev + s.actualDurationSeconds
+            grandSeconds += s.actualDurationSeconds
+        }
+        val totalMinutes = (grandSeconds / 60L).coerceAtLeast(1L)
+        return byLabel.entries
+            .map { (label, secs) ->
+                val mins = secs / 60L
+                val pct = ((mins.toDouble() / totalMinutes.toDouble()) * 100.0).roundToInt()
+                    .coerceIn(0, 100)
+                TopicFocusStat(label = label, minutes = mins, percent = pct)
+            }
+            .sortedByDescending { it.minutes }
+            .take(5)
     }
 
     private fun loadPreferences(): AppPreferences {
@@ -224,7 +398,10 @@ class FocusRepository(context: Context) {
             defaultLabel = prefs.getString(KEY_DEFAULT_LABEL, fallbackLabel) ?: fallbackLabel,
             defaultSoundEnabled = prefs.getBoolean(KEY_DEFAULT_SOUND, true),
             defaultVibrateEnabled = prefs.getBoolean(KEY_DEFAULT_VIBRATE, true),
-            defaultDndEnabled = prefs.getBoolean(KEY_DEFAULT_DND, true)
+            defaultDndEnabled = prefs.getBoolean(KEY_DEFAULT_DND, true),
+            antiImpulseGuardEnabled = prefs.getBoolean(KEY_ANTI_IMPULSE_GUARD, true),
+            extraAllowedPackages = prefs.getStringSet(KEY_EXTRA_ALLOWED_PACKAGES, emptySet())
+                ?.toSet() ?: emptySet()
         )
     }
 
@@ -236,6 +413,9 @@ class FocusRepository(context: Context) {
         val startAt = prefs.getLong(KEY_ACTIVE_START, 0L)
         val remaining = max(0L, (endAt - now + 999L) / 1000L)
         val rawAlarmId = prefs.getLong(KEY_ACTIVE_ALARM_ID, -1L)
+        val phaseStr = prefs.getString(KEY_ACTIVE_PHASE, SessionPhase.FOCUS.name)
+        val phase = runCatching { SessionPhase.valueOf(phaseStr ?: "FOCUS") }
+            .getOrDefault(SessionPhase.FOCUS)
 
         return ActiveSessionState(
             isActive = true,
@@ -247,7 +427,14 @@ class FocusRepository(context: Context) {
             soundEnabled = prefs.getBoolean(KEY_ACTIVE_SOUND, true),
             vibrateEnabled = prefs.getBoolean(KEY_ACTIVE_VIBRATE, true),
             dndEnabled = prefs.getBoolean(KEY_ACTIVE_DND, true),
-            alarmId = if (rawAlarmId > 0L) rawAlarmId else null
+            alarmId = if (rawAlarmId > 0L) rawAlarmId else null,
+            isCycleMode = prefs.getBoolean(KEY_ACTIVE_CYCLE_MODE, false),
+            currentRound = prefs.getInt(KEY_ACTIVE_CURRENT_ROUND, 1),
+            totalRounds = prefs.getInt(KEY_ACTIVE_TOTAL_ROUNDS, 1),
+            focusMinutesPerRound = prefs.getInt(KEY_ACTIVE_FOCUS_PER_ROUND, (plannedSec / 60L).toInt().coerceAtLeast(1)),
+            breakMinutesPerRound = prefs.getInt(KEY_ACTIVE_BREAK_PER_ROUND, 5),
+            phase = phase,
+            accumulatedFocusSeconds = prefs.getLong(KEY_ACTIVE_ACCUMULATED_FOCUS_SEC, 0L)
         )
     }
 
@@ -261,7 +448,16 @@ class FocusRepository(context: Context) {
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
 
+        val startOfWeekWindow = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, -6)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
         var todaySeconds = 0L
+        var weeklySeconds = 0L
         var totalCompletedSeconds = 0L
         var completedCount = 0
         var cancelledCount = 0
@@ -269,19 +465,20 @@ class FocusRepository(context: Context) {
         val cal = Calendar.getInstance()
 
         for (session in sessions) {
+            if (session.startedAtMillis >= startOfToday) {
+                todaySeconds += session.actualDurationSeconds
+            }
+            if (session.startedAtMillis >= startOfWeekWindow) {
+                weeklySeconds += session.actualDurationSeconds
+            }
+
             if (session.status == SessionStatus.COMPLETED) {
                 completedCount++
                 totalCompletedSeconds += session.actualDurationSeconds
-                if (session.startedAtMillis >= startOfToday) {
-                    todaySeconds += session.actualDurationSeconds
-                }
                 cal.timeInMillis = session.startedAtMillis
                 completedDayKeys.add(cal.get(Calendar.YEAR) * 1000 + cal.get(Calendar.DAY_OF_YEAR))
             } else {
                 cancelledCount++
-                if (session.startedAtMillis >= startOfToday) {
-                    todaySeconds += session.actualDurationSeconds
-                }
             }
         }
 
@@ -300,7 +497,8 @@ class FocusRepository(context: Context) {
             completedCount = completedCount,
             cancelledCount = cancelledCount,
             currentStreakDays = streak,
-            completionRatePercent = rate
+            completionRatePercent = rate,
+            weeklyMinutesTotal = weeklySeconds / 60L
         )
     }
 
@@ -330,11 +528,19 @@ class FocusRepository(context: Context) {
         private const val KEY_ACTIVE_LABEL = "active_label"
         private const val KEY_ACTIVE_PLANNED_SEC = "active_planned_sec"
         private const val KEY_ACTIVE_START = "active_start"
+        private const val KEY_ACTIVE_PHASE_START = "active_phase_start"
         private const val KEY_ACTIVE_END = "active_end"
         private const val KEY_ACTIVE_SOUND = "active_sound"
         private const val KEY_ACTIVE_VIBRATE = "active_vibrate"
         private const val KEY_ACTIVE_DND = "active_dnd"
         private const val KEY_ACTIVE_ALARM_ID = "active_alarm_id"
+        private const val KEY_ACTIVE_CYCLE_MODE = "active_cycle_mode"
+        private const val KEY_ACTIVE_CURRENT_ROUND = "active_current_round"
+        private const val KEY_ACTIVE_TOTAL_ROUNDS = "active_total_rounds"
+        private const val KEY_ACTIVE_FOCUS_PER_ROUND = "active_focus_per_round"
+        private const val KEY_ACTIVE_BREAK_PER_ROUND = "active_break_per_round"
+        private const val KEY_ACTIVE_PHASE = "active_phase"
+        private const val KEY_ACTIVE_ACCUMULATED_FOCUS_SEC = "active_accumulated_focus_sec"
 
         private const val KEY_DND_MODIFIED = "dnd_modified"
         private const val KEY_PREV_DND_FILTER = "prev_dnd_filter"
@@ -347,5 +553,7 @@ class FocusRepository(context: Context) {
         private const val KEY_DEFAULT_SOUND = "pref_default_sound"
         private const val KEY_DEFAULT_VIBRATE = "pref_default_vibrate"
         private const val KEY_DEFAULT_DND = "pref_default_dnd"
+        private const val KEY_ANTI_IMPULSE_GUARD = "pref_anti_impulse_guard"
+        private const val KEY_EXTRA_ALLOWED_PACKAGES = "pref_extra_allowed_packages"
     }
 }

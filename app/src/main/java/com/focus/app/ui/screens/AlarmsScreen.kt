@@ -244,8 +244,13 @@ private fun AlarmCard(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = activeAlpha)
                     ) {
+                        val badgeText = if (alarm.cycleEnabled) {
+                            "${alarm.cycleRounds}x${alarm.durationMinutes} ${strings.minuteShort}"
+                        } else {
+                            "${alarm.durationMinutes} ${strings.minutesUnit}"
+                        }
                         Text(
-                            text = "${alarm.durationMinutes} ${strings.minutesUnit}",
+                            text = badgeText,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -344,8 +349,11 @@ private fun AlarmEditorDialog(
     var soundEnabled by remember { mutableStateOf(initialAlarm.soundEnabled) }
     var vibrateEnabled by remember { mutableStateOf(initialAlarm.vibrateEnabled) }
     var dndEnabled by remember { mutableStateOf(initialAlarm.dndEnabled) }
+    var cycleEnabled by remember { mutableStateOf(initialAlarm.cycleEnabled) }
+    var cycleRounds by remember { mutableIntStateOf(initialAlarm.cycleRounds) }
+    var breakMinutes by remember { mutableIntStateOf(initialAlarm.breakMinutes) }
 
-    val durationPresets = listOf(15, 25, 45, 60, 90)
+    val durationPresets = listOf(15, 25, 50, 60, 90)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -487,6 +495,50 @@ private fun AlarmEditorDialog(
                     Text(strings.silenceOtherAppsRow, style = MaterialTheme.typography.bodyLarge)
                     Switch(checked = dndEnabled, onCheckedChange = { dndEnabled = it })
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(strings.pomodoroCycleRow, style = MaterialTheme.typography.bodyLarge)
+                    Switch(checked = cycleEnabled, onCheckedChange = { cycleEnabled = it })
+                }
+
+                if (cycleEnabled) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(strings.roundsLabel, style = MaterialTheme.typography.labelMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(2, 3, 4, 5, 6).forEach { r ->
+                                FilterChip(
+                                    selected = cycleRounds == r,
+                                    onClick = { cycleRounds = r },
+                                    label = { Text("$r") }
+                                )
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(strings.breakMinutesLabel, style = MaterialTheme.typography.labelMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(5, 10, 15).forEach { br ->
+                                FilterChip(
+                                    selected = breakMinutes == br,
+                                    onClick = { breakMinutes = br },
+                                    label = { Text("$br${strings.minuteShort}") }
+                                )
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -502,7 +554,10 @@ private fun AlarmEditorDialog(
                             isEnabled = true,
                             soundEnabled = soundEnabled,
                             vibrateEnabled = vibrateEnabled,
-                            dndEnabled = dndEnabled
+                            dndEnabled = dndEnabled,
+                            cycleEnabled = cycleEnabled,
+                            cycleRounds = cycleRounds,
+                            breakMinutes = breakMinutes
                         )
                     )
                 },

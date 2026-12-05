@@ -1,5 +1,7 @@
 package com.focus.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -32,10 +35,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,13 +53,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.focus.app.data.DailyFocusPoint
 import com.focus.app.data.FocusSession
 import com.focus.app.data.SessionStatus
+import com.focus.app.data.TopicFocusStat
 import com.focus.app.ui.FocusViewModel
 import com.focus.app.ui.theme.LocalStrings
 import com.focus.app.util.ShareCardGenerator
@@ -70,6 +81,8 @@ fun HistoryScreen(viewModel: FocusViewModel) {
     val strings = LocalStrings.current
     val sessions by viewModel.sessions.collectAsState()
     val stats by viewModel.stats.collectAsState()
+    val weeklyPoints by viewModel.weeklyPoints.collectAsState()
+    val topicBreakdown by viewModel.topicBreakdown.collectAsState()
     var filter by remember { mutableStateOf(HistoryFilter.ALL) }
 
     val filtered = remember(sessions, filter) {
@@ -84,208 +97,434 @@ fun HistoryScreen(viewModel: FocusViewModel) {
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .widthIn(max = 560.dp)
                 .fillMaxSize()
-                .padding(horizontal = 18.dp, vertical = 16.dp)
+                .padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(vertical = 16.dp)
+        ) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = strings.focusHistoryTitle,
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = strings.savedLocallySubtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Button(
+                        onClick = {
+                            ShareCardGenerator.shareSummary(context, stats, strings.isPersian)
+                        },
+                        shape = RoundedCornerShape(18.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = strings.share,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = strings.share,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+
+            // KPI Stats Grid
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    StatTile(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Rounded.Today,
+                        value = TimeFormatters.formatMinutesSummary(
+                            stats.todayMinutes,
+                            strings.isPersian
+                        ),
+                        label = strings.statToday
+                    )
+                    StatTile(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Rounded.CheckCircle,
+                        value = "${stats.completedCount}",
+                        label = strings.statCompleted
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    StatTile(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Rounded.LocalFireDepartment,
+                        value = if (strings.isPersian) {
+                            "${stats.currentStreakDays} روز"
+                        } else {
+                            "${stats.currentStreakDays}d"
+                        },
+                        label = strings.statStreak
+                    )
+                    StatTile(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.AutoMirrored.Rounded.TrendingUp,
+                        value = "${stats.completionRatePercent}%",
+                        label = strings.statRate
+                    )
+                }
+            }
+
+            // Last 7 Days Bar Chart Card
+            item {
+                WeeklyChartCard(
+                    weeklyPoints = weeklyPoints,
+                    weeklyTotalMinutes = stats.weeklyMinutesTotal,
+                    onShareWeekly = {
+                        ShareCardGenerator.shareWeeklySummary(
+                            context = context,
+                            stats = stats,
+                            weeklyPoints = weeklyPoints,
+                            isPersian = strings.isPersian
+                        )
+                    }
+                )
+            }
+
+            // Topic Breakdown Card
+            if (topicBreakdown.isNotEmpty()) {
+                item {
+                    TopicBreakdownCard(topics = topicBreakdown)
+                }
+            }
+
+            // Filter row
+            item {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        FilterChip(
+                            selected = filter == HistoryFilter.ALL,
+                            onClick = { filter = HistoryFilter.ALL },
+                            label = {
+                                Text(
+                                    text = "${strings.filterAll} (${sessions.size})",
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                            )
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = filter == HistoryFilter.COMPLETED,
+                            onClick = { filter = HistoryFilter.COMPLETED },
+                            label = {
+                                Text(
+                                    text = "${strings.filterCompleted} (${stats.completedCount})",
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                            )
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = filter == HistoryFilter.CANCELLED,
+                            onClick = { filter = HistoryFilter.CANCELLED },
+                            label = {
+                                Text(
+                                    text = "${strings.filterCancelled} (${stats.cancelledCount})",
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.tertiary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onTertiary
+                            )
+                        )
+                    }
+                }
+            }
+
+            if (filtered.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 36.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = Icons.Rounded.History,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(44.dp)
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = strings.noSessionsTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = strings.noSessionsSubtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            } else {
+                items(filtered, key = { it.id }) { session ->
+                    SessionCard(
+                        session = session,
+                        onShare = {
+                            ShareCardGenerator.shareSession(
+                                context,
+                                session,
+                                stats,
+                                strings.isPersian
+                            )
+                        },
+                        onDelete = { viewModel.deleteSession(session.id) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeeklyChartCard(
+    weeklyPoints: List<DailyFocusPoint>,
+    weeklyTotalMinutes: Long,
+    onShareWeekly: () -> Unit
+) {
+    val strings = LocalStrings.current
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+    val emptyBarColor = MaterialTheme.colorScheme.surfaceVariant
+    val maxMinutes = (weeklyPoints.maxOfOrNull { it.minutes } ?: 0L).coerceAtLeast(30L)
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = strings.focusHistoryTitle,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.BarChart,
+                        contentDescription = null,
+                        tint = primary,
+                        modifier = Modifier.size(20.dp)
                     )
-                    Text(
-                        text = strings.savedLocallySubtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Column {
+                        Text(
+                            text = strings.weeklyChartTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = TimeFormatters.formatMinutesSummary(
+                                weeklyTotalMinutes,
+                                strings.isPersian
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = primary
+                        )
+                    }
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Button(
-                    onClick = { ShareCardGenerator.shareSummary(context, stats, strings.isPersian) },
-                    shape = RoundedCornerShape(18.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
+                FilledTonalButton(
+                    onClick = onShareWeekly,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Share,
-                        contentDescription = strings.share,
-                        modifier = Modifier.size(16.dp)
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = strings.share,
+                        text = strings.shareWeekly,
                         maxLines = 1,
                         softWrap = false
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // KPI Stats Grid
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            // 7-day bar chart
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(104.dp)
             ) {
-                StatTile(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.Today,
-                    value = TimeFormatters.formatMinutesSummary(stats.todayMinutes, strings.isPersian),
-                    label = strings.statToday
-                )
-                StatTile(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.CheckCircle,
-                    value = "${stats.completedCount}",
-                    label = strings.statCompleted
-                )
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                StatTile(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.LocalFireDepartment,
-                    value = if (strings.isPersian) {
-                        "${stats.currentStreakDays} روز"
-                    } else {
-                        "${stats.currentStreakDays}d"
-                    },
-                    label = strings.statStreak
-                )
-                StatTile(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.AutoMirrored.Rounded.TrendingUp,
-                    value = "${stats.completionRatePercent}%",
-                    label = strings.statRate
-                )
-            }
+                val points = if (weeklyPoints.size == 7) weeklyPoints else return@Canvas
+                val slotWidth = size.width / 7f
+                val barWidth = (slotWidth * 0.42f).coerceAtMost(24.dp.toPx())
+                val corner = CornerRadius(6.dp.toPx(), 6.dp.toPx())
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Responsive horizontal scrollable Filter Chips
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                item {
-                    FilterChip(
-                        selected = filter == HistoryFilter.ALL,
-                        onClick = { filter = HistoryFilter.ALL },
-                        label = {
-                            Text(
-                                text = "${strings.filterAll} (${sessions.size})",
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = filter == HistoryFilter.COMPLETED,
-                        onClick = { filter = HistoryFilter.COMPLETED },
-                        label = {
-                            Text(
-                                text = "${strings.filterCompleted} (${stats.completedCount})",
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = filter == HistoryFilter.CANCELLED,
-                        onClick = { filter = HistoryFilter.CANCELLED },
-                        label = {
-                            Text(
-                                text = "${strings.filterCancelled} (${stats.cancelledCount})",
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.tertiary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onTertiary
-                        )
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            if (filtered.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Rounded.History,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(44.dp)
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = strings.noSessionsTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = strings.noSessionsSubtitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                points.forEachIndexed { idx, point ->
+                    val cx = slotWidth * (idx + 0.5f)
+                    val ratio = (point.minutes.toFloat() / maxMinutes.toFloat()).coerceIn(0f, 1f)
+                    val barH = (size.height * ratio).coerceAtLeast(6.dp.toPx())
+                    val color = when {
+                        point.isToday -> primary
+                        point.minutes > 0L -> secondary.copy(alpha = 0.78f)
+                        else -> emptyBarColor
                     }
+                    drawRoundRect(
+                        color = color,
+                        topLeft = Offset(cx - barWidth / 2f, size.height - barH),
+                        size = Size(barWidth, barH),
+                        cornerRadius = corner
+                    )
                 }
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(filtered, key = { it.id }) { session ->
-                        SessionCard(
-                            session = session,
-                            onShare = {
-                                ShareCardGenerator.shareSession(
-                                    context,
-                                    session,
-                                    stats,
-                                    strings.isPersian
-                                )
+            }
+
+            // Day labels + minute badges
+            Row(modifier = Modifier.fillMaxWidth()) {
+                weeklyPoints.forEach { point ->
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = point.dayLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (point.isToday) FontWeight.Bold else FontWeight.Normal,
+                            color = if (point.isToday) {
+                                primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                            onDelete = { viewModel.deleteSession(session.id) }
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        if (point.minutes > 0L) {
+                            Text(
+                                text = "${point.minutes}${strings.minuteShort}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopicBreakdownCard(topics: List<TopicFocusStat>) {
+    val strings = LocalStrings.current
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = strings.topicBreakdownTitle,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            topics.forEach { topic ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = topic.label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "${TimeFormatters.formatMinutesSummary(topic.minutes, strings.isPersian)} (${topic.percent}%)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
-                    item { Spacer(modifier = Modifier.height(16.dp)) }
+                    LinearProgressIndicator(
+                        progress = { (topic.percent / 100f).coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
                 }
             }
         }

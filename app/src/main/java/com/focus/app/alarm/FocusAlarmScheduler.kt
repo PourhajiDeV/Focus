@@ -19,6 +19,9 @@ object FocusAlarmScheduler {
     const val EXTRA_SOUND_ENABLED = "extra_sound_enabled"
     const val EXTRA_VIBRATE_ENABLED = "extra_vibrate_enabled"
     const val EXTRA_DND_ENABLED = "extra_dnd_enabled"
+    const val EXTRA_CYCLE_ENABLED = "extra_cycle_enabled"
+    const val EXTRA_CYCLE_ROUNDS = "extra_cycle_rounds"
+    const val EXTRA_BREAK_MINUTES = "extra_break_minutes"
 
     private const val SNOOZE_REQUEST_OFFSET = 900_000
 
@@ -38,7 +41,10 @@ object FocusAlarmScheduler {
             durationMinutes = alarm.durationMinutes,
             soundEnabled = alarm.soundEnabled,
             vibrateEnabled = alarm.vibrateEnabled,
-            dndEnabled = alarm.dndEnabled
+            dndEnabled = alarm.dndEnabled,
+            cycleEnabled = alarm.cycleEnabled,
+            cycleRounds = alarm.cycleRounds,
+            breakMinutes = alarm.breakMinutes
         )
 
         scheduleExact(context, triggerAtMillis, pendingIntent)
@@ -52,6 +58,9 @@ object FocusAlarmScheduler {
         soundEnabled: Boolean,
         vibrateEnabled: Boolean,
         dndEnabled: Boolean,
+        cycleEnabled: Boolean = false,
+        cycleRounds: Int = 4,
+        breakMinutes: Int = 5,
         snoozeMinutes: Int = 5
     ) {
         val triggerAtMillis = System.currentTimeMillis() + snoozeMinutes * 60_000L
@@ -65,7 +74,10 @@ object FocusAlarmScheduler {
             durationMinutes = durationMinutes,
             soundEnabled = soundEnabled,
             vibrateEnabled = vibrateEnabled,
-            dndEnabled = dndEnabled
+            dndEnabled = dndEnabled,
+            cycleEnabled = cycleEnabled,
+            cycleRounds = cycleRounds,
+            breakMinutes = breakMinutes
         )
         scheduleExact(context, triggerAtMillis, pendingIntent)
     }
@@ -149,7 +161,10 @@ object FocusAlarmScheduler {
         durationMinutes: Int,
         soundEnabled: Boolean,
         vibrateEnabled: Boolean,
-        dndEnabled: Boolean
+        dndEnabled: Boolean,
+        cycleEnabled: Boolean,
+        cycleRounds: Int,
+        breakMinutes: Int
     ): PendingIntent {
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             action = ACTION_TRIGGER_FOCUS_ALARM
@@ -160,6 +175,9 @@ object FocusAlarmScheduler {
             putExtra(EXTRA_SOUND_ENABLED, soundEnabled)
             putExtra(EXTRA_VIBRATE_ENABLED, vibrateEnabled)
             putExtra(EXTRA_DND_ENABLED, dndEnabled)
+            putExtra(EXTRA_CYCLE_ENABLED, cycleEnabled)
+            putExtra(EXTRA_CYCLE_ROUNDS, cycleRounds)
+            putExtra(EXTRA_BREAK_MINUTES, breakMinutes)
         }
         return PendingIntent.getBroadcast(
             context,

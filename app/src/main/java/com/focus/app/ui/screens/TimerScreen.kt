@@ -141,6 +141,9 @@ fun TimerScreen(
     var soundEnabled by rememberSaveable { mutableStateOf(prefs.defaultSoundEnabled) }
     var vibrateEnabled by rememberSaveable { mutableStateOf(prefs.defaultVibrateEnabled) }
     var dndEnabled by rememberSaveable { mutableStateOf(prefs.defaultDndEnabled) }
+    var isCycleMode by rememberSaveable { mutableStateOf(false) }
+    var cycleRounds by rememberSaveable { mutableIntStateOf(4) }
+    var breakMinutes by rememberSaveable { mutableIntStateOf(5) }
     var showGoalDialog by remember { mutableStateOf(false) }
 
     val durationPresets = remember {
@@ -168,9 +171,15 @@ fun TimerScreen(
         }
     }
 
-    val endTimeFormatted = remember(selectedMinutes) {
+    val totalLockDurationMinutes = if (isCycleMode) {
+        (selectedMinutes * cycleRounds) + (breakMinutes * (cycleRounds - 1))
+    } else {
+        selectedMinutes
+    }
+
+    val endTimeFormatted = remember(totalLockDurationMinutes) {
         val cal = Calendar.getInstance().apply {
-            add(Calendar.MINUTE, selectedMinutes)
+            add(Calendar.MINUTE, totalLockDurationMinutes)
         }
         TimeFormatters.formatClockTime(
             cal.get(Calendar.HOUR_OF_DAY),
@@ -867,6 +876,177 @@ fun TimerScreen(
                             color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
                         )
 
+                        // Optional Single vs Pomodoro Cycle Mode Selector
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { isCycleMode = false },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (!isCycleMode) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                                }
+                            ) {
+                                Text(
+                                    text = strings.singleSessionTab,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (!isCycleMode) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp)
+                                )
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { isCycleMode = true },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isCycleMode) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                                }
+                            ) {
+                                Text(
+                                    text = strings.pomodoroCycleTab,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isCycleMode) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp)
+                                )
+                            }
+                        }
+
+                        if (isCycleMode) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = strings.roundsLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf(2, 3, 4, 5, 6).forEach { r ->
+                                            Surface(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .clickable { cycleRounds = r },
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = if (cycleRounds == r) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.surface
+                                                }
+                                            ) {
+                                                Text(
+                                                    text = "$r",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (cycleRounds == r) {
+                                                        MaterialTheme.colorScheme.onPrimary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    },
+                                                    modifier = Modifier.padding(
+                                                        horizontal = 10.dp,
+                                                        vertical = 5.dp
+                                                    )
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = strings.breakMinutesLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf(5, 10, 15).forEach { br ->
+                                            Surface(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .clickable { breakMinutes = br },
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = if (breakMinutes == br) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.surface
+                                                }
+                                            ) {
+                                                Text(
+                                                    text = "$br${strings.minuteShort}",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (breakMinutes == br) {
+                                                        MaterialTheme.colorScheme.onPrimary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    },
+                                                    modifier = Modifier.padding(
+                                                        horizontal = 10.dp,
+                                                        vertical = 5.dp
+                                                    )
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Text(
+                                    text = String.format(
+                                        strings.cycleSummaryFormat,
+                                        cycleRounds,
+                                        selectedMinutes,
+                                        breakMinutes
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                        )
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -914,7 +1094,10 @@ fun TimerScreen(
                                 durationMinutes = selectedMinutes,
                                 soundEnabled = soundEnabled,
                                 vibrateEnabled = vibrateEnabled,
-                                dndEnabled = dndEnabled
+                                dndEnabled = dndEnabled,
+                                isCycleMode = isCycleMode,
+                                cycleRounds = cycleRounds,
+                                breakMinutes = breakMinutes
                             )
                         },
                         modifier = Modifier

@@ -9,18 +9,25 @@ import com.focus.app.FocusApplication
 import com.focus.app.alarm.FocusAlarmScheduler
 import com.focus.app.data.ActiveSessionState
 import com.focus.app.data.AppPreferences
+import com.focus.app.data.DailyFocusPoint
 import com.focus.app.data.FocusAlarm
 import com.focus.app.data.FocusSession
 import com.focus.app.data.FocusStats
+import com.focus.app.data.TopicFocusStat
 import com.focus.app.service.FocusMonitorService
 import com.focus.app.util.AppUpdateManager
 import com.focus.app.util.PermissionStatus
 import com.focus.app.util.PermissionsHelper
 import com.focus.app.util.ReleaseInfo
 import com.focus.app.util.UpdateCheckResult
+import com.focus.app.widget.FocusWidgetProvider
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 sealed class UpdateUiState {
@@ -43,6 +50,24 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     val activeSession: StateFlow<ActiveSessionState> = repository.activeSession
     val lastCompletedSession: StateFlow<FocusSession?> = repository.lastCompletedSession
 
+    val weeklyPoints: StateFlow<List<DailyFocusPoint>> =
+        combine(sessions, preferences) { _, prefs ->
+            repository.getLast7DaysPoints(prefs.isPersian)
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            repository.getLast7DaysPoints(preferences.value.isPersian)
+        )
+
+    val topicBreakdown: StateFlow<List<TopicFocusStat>> =
+        sessions.map {
+            repository.getTopicBreakdown()
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            repository.getTopicBreakdown()
+        )
+
     private val _permissionStatus = MutableStateFlow(PermissionsHelper.getStatus(appContext))
     val permissionStatus: StateFlow<PermissionStatus> = _permissionStatus.asStateFlow()
 
@@ -60,7 +85,10 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         durationMinutes: Int,
         soundEnabled: Boolean,
         vibrateEnabled: Boolean,
-        dndEnabled: Boolean
+        dndEnabled: Boolean,
+        isCycleMode: Boolean = false,
+        cycleRounds: Int = 1,
+        breakMinutes: Int = 5
     ) {
         val fallback = if (preferences.value.isPersian) "جلسه تمرکز" else "Focus Session"
         val cleanLabel = label.trim().ifBlank { fallback }
@@ -71,6 +99,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             putExtra(FocusMonitorService.EXTRA_SOUND_ENABLED, soundEnabled)
             putExtra(FocusMonitorService.EXTRA_VIBRATE_ENABLED, vibrateEnabled)
             putExtra(FocusMonitorService.EXTRA_DND_ENABLED, dndEnabled)
+            putExtra(FocusMonitorService.EXTRA_CYCLE_MODE, isCycleMode)
+            putExtra(FocusMonitorService.EXTRA_CYCLE_ROUNDS, cycleRounds)
+            putExtra(FocusMonitorService.EXTRA_BREAK_MINUTES, breakMinutes)
         }
         ContextCompat.startForegroundService(appContext, intent)
     }
@@ -100,10 +131,12 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteSession(sessionId: Long) {
         repository.deleteSession(sessionId)
+        FocusWidgetProvider.refreshAllWidgets(appContext)
     }
 
     fun clearHistory() {
         repository.clearHistory()
+        FocusWidgetProvider.refreshAllWidgets(appContext)
     }
 
     fun dismissCompletedBanner() {
@@ -121,10 +154,12 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 defaultLabel = if (enabled) "تمرکز عمیق" else "Deep Focus"
             )
         }
+        FocusWidgetProvider.refreshAllWidgets(appContext)
     }
 
     fun setDailyGoalMinutes(minutes: Int) {
         repository.updatePreferences { it.copy(dailyGoalMinutes = minutes.coerceIn(30, 480)) }
+        FocusWidgetProvider.refreshAllWidgets(appContext)
     }
 
     fun setDefaultSound(enabled: Boolean) {
@@ -137,6 +172,38 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setDefaultDnd(enabled: Boolean) {
         repository.updatePreferences { it.copy(defaultDndEnabled = enabled) }
+    }
+
+    fun setAntiImpulseGuard(enabled: Boolean) {
+        repository.updatePreferences { it.copy(antiImpulseGuardEnabled = enabled) }
+    }
+
+    fun toggleExtraAllowedPackage(packageName: String) {
+        repository.updatePreferences { prefs ->
+            val nextSet = prefs.extraAllowedPackages.toMutableSet()
+            if (nextSet.contains(packageName)) {
+                nextSet.remove(packageName)
+            } else {
+                nextSet.add(packageName)
+            }
+            prefs.copy(extraAllowedPackages = nextSet)
+        }
+        if (activeSession.value.isActive) {
+            val refresh = Intent(appContext, FocusMonitorService::class.java).apply {
+                action = FocusMonitorService.ACTION_REFRESH_ALLOWED
+            }
+            appContext.startService(refresh)
+        }
+    }
+
+    fun resetExtraAllowedPackages() {
+        repository.updatePreferences { it.copy(extraAllowedPackages = emptySet()) }
+        if (activeSession.value.isActive) {
+            val refresh = Intent(appContext, FocusMonitorService::class.java).apply {
+                action = FocusMonitorService.ACTION_REFRESH_ALLOWED
+            }
+            appContext.startService(refresh)
+        }
     }
 
     fun checkForUpdates() {

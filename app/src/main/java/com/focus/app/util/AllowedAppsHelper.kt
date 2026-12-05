@@ -7,6 +7,11 @@ import android.net.Uri
 import android.provider.Telephony
 import android.telecom.TelecomManager
 
+data class LaunchableAppInfo(
+    val packageName: String,
+    val appName: String
+)
+
 object AllowedAppsHelper {
 
     private val knownSystemCommunicationPackages = setOf(
@@ -18,12 +23,13 @@ object AllowedAppsHelper {
         "com.android.emergency",
         "com.android.mms",
         "com.android.messaging",
-        // Huawei / Honor EMUI & HarmonyOS
+        // Huawei / Honor EMUI, HarmonyOS & MagicOS
         "com.huawei.contacts",
         "com.huawei.incallui",
         "com.huawei.himessage",
         "com.huawei.message",
         "com.hihonor.contacts",
+        "com.hihonor.incallui",
         "com.hihonor.mms",
         // Google / Samsung / Xiaomi standard packages
         "com.google.android.dialer",
@@ -40,17 +46,19 @@ object AllowedAppsHelper {
         "android"
     )
 
-    fun getAllowedPackages(context: Context): Set<String> {
+    fun getAllowedPackages(
+        context: Context,
+        extraAllowedPackages: Set<String> = emptySet()
+    ): Set<String> {
         val allowed = HashSet<String>()
         allowed.add(context.packageName)
         allowed.addAll(knownSystemCommunicationPackages)
         allowed.addAll(ignoredSystemUiPackages)
+        allowed.addAll(extraAllowedPackages)
 
-        // Default Phone / Dialer app
         val telecom = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
         telecom?.defaultDialerPackage?.takeIf { it.isNotBlank() }?.let { allowed.add(it) }
 
-        // Default SMS app
         runCatching { Telephony.Sms.getDefaultSmsPackage(context) }
             .getOrNull()
             ?.takeIf { it.isNotBlank() }
@@ -58,14 +66,12 @@ object AllowedAppsHelper {
 
         val pm = context.packageManager
 
-        // Resolve dialer handlers
         val dialIntent = Intent(Intent.ACTION_DIAL)
         pm.queryIntentActivities(dialIntent, PackageManager.MATCH_DEFAULT_ONLY)
             .forEach { info ->
                 info.activityInfo?.packageName?.let { allowed.add(it) }
             }
 
-        // Resolve SMS handlers
         val smsIntent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"))
         pm.queryIntentActivities(smsIntent, PackageManager.MATCH_DEFAULT_ONLY)
             .forEach { info ->
@@ -73,6 +79,35 @@ object AllowedAppsHelper {
             }
 
         return allowed
+    }
+
+    fun getLaunchableApps(context: Context): List<LaunchableAppInfo> {
+        val pm = context.packageManager
+        val mainIntent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+        }
+        val baseAllowed = getAllowedPackages(context, emptySet())
+        val seen = HashSet<String>()
+        val list = mutableListOf<LaunchableAppInfo>()
+
+        pm.queryIntentActivities(mainIntent, 0).forEach { resolveInfo ->
+            val pkg = resolveInfo.activityInfo?.packageName ?: return@forEach
+            if (pkg == context.packageName || baseAllowed.contains(pkg) || !seen.add(pkg)) {
+                return@forEach
+            }
+            val label = resolveInfo.loadLabel(pm)?.toString()?.trim().orEmpty()
+            if (label.isNotBlank()) {
+                list.add(LaunchableAppInfo(packageName = pkg, appName = label))
+            }
+        }
+
+        return list.sortedBy { it.appName.lowercase() }
+    }
+
+    fun openPackage(context: Context, packageName: String): Boolean {
+        val launch = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching { context.startActivity(launch) }.isSuccess
     }
 
     fun openDefaultPhone(context: Context): Boolean {

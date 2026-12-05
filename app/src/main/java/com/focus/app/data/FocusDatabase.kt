@@ -42,6 +42,9 @@ class FocusDatabase(context: Context) : SQLiteOpenHelper(
                 $COL_SOUND_ENABLED INTEGER NOT NULL DEFAULT 1,
                 $COL_VIBRATE_ENABLED INTEGER NOT NULL DEFAULT 1,
                 $COL_DND_ENABLED INTEGER NOT NULL DEFAULT 1,
+                $COL_CYCLE_ENABLED INTEGER NOT NULL DEFAULT 0,
+                $COL_CYCLE_ROUNDS INTEGER NOT NULL DEFAULT 4,
+                $COL_BREAK_MINUTES INTEGER NOT NULL DEFAULT 5,
                 $COL_CREATED_AT INTEGER NOT NULL
             )
             """.trimIndent()
@@ -49,9 +52,11 @@ class FocusDatabase(context: Context) : SQLiteOpenHelper(
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        db.execSQL("DROP TABLE IF EXISTS $TABLE_SESSIONS")
-        db.execSQL("DROP TABLE IF EXISTS $TABLE_ALARMS")
-        onCreate(db)
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE $TABLE_ALARMS ADD COLUMN $COL_CYCLE_ENABLED INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE $TABLE_ALARMS ADD COLUMN $COL_CYCLE_ROUNDS INTEGER NOT NULL DEFAULT 4")
+            db.execSQL("ALTER TABLE $TABLE_ALARMS ADD COLUMN $COL_BREAK_MINUTES INTEGER NOT NULL DEFAULT 5")
+        }
     }
 
     @Synchronized
@@ -201,6 +206,9 @@ class FocusDatabase(context: Context) : SQLiteOpenHelper(
             put(COL_SOUND_ENABLED, if (alarm.soundEnabled) 1 else 0)
             put(COL_VIBRATE_ENABLED, if (alarm.vibrateEnabled) 1 else 0)
             put(COL_DND_ENABLED, if (alarm.dndEnabled) 1 else 0)
+            put(COL_CYCLE_ENABLED, if (alarm.cycleEnabled) 1 else 0)
+            put(COL_CYCLE_ROUNDS, alarm.cycleRounds)
+            put(COL_BREAK_MINUTES, alarm.breakMinutes)
             put(COL_CREATED_AT, alarm.createdAtMillis)
         }
     }
@@ -217,13 +225,16 @@ class FocusDatabase(context: Context) : SQLiteOpenHelper(
             soundEnabled = c.getInt(c.getColumnIndexOrThrow(COL_SOUND_ENABLED)) == 1,
             vibrateEnabled = c.getInt(c.getColumnIndexOrThrow(COL_VIBRATE_ENABLED)) == 1,
             dndEnabled = c.getInt(c.getColumnIndexOrThrow(COL_DND_ENABLED)) == 1,
+            cycleEnabled = c.getInt(c.getColumnIndexOrThrow(COL_CYCLE_ENABLED)) == 1,
+            cycleRounds = c.getInt(c.getColumnIndexOrThrow(COL_CYCLE_ROUNDS)),
+            breakMinutes = c.getInt(c.getColumnIndexOrThrow(COL_BREAK_MINUTES)),
             createdAtMillis = c.getLong(c.getColumnIndexOrThrow(COL_CREATED_AT))
         )
     }
 
     companion object {
         private const val DATABASE_NAME = "focus_local.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
 
         private const val TABLE_SESSIONS = "focus_sessions"
         private const val TABLE_ALARMS = "focus_alarms"
@@ -246,6 +257,9 @@ class FocusDatabase(context: Context) : SQLiteOpenHelper(
         private const val COL_SOUND_ENABLED = "sound_enabled"
         private const val COL_VIBRATE_ENABLED = "vibrate_enabled"
         private const val COL_DND_ENABLED = "dnd_enabled"
+        private const val COL_CYCLE_ENABLED = "cycle_enabled"
+        private const val COL_CYCLE_ROUNDS = "cycle_rounds"
+        private const val COL_BREAK_MINUTES = "break_minutes"
         private const val COL_CREATED_AT = "created_at"
     }
 }

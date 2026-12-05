@@ -84,6 +84,9 @@ class AlarmRingActivity : ComponentActivity() {
         val soundEnabled = intent.getBooleanExtra(FocusAlarmScheduler.EXTRA_SOUND_ENABLED, true)
         val vibrateEnabled = intent.getBooleanExtra(FocusAlarmScheduler.EXTRA_VIBRATE_ENABLED, true)
         val dndEnabled = intent.getBooleanExtra(FocusAlarmScheduler.EXTRA_DND_ENABLED, true)
+        val cycleEnabled = intent.getBooleanExtra(FocusAlarmScheduler.EXTRA_CYCLE_ENABLED, false)
+        val cycleRounds = intent.getIntExtra(FocusAlarmScheduler.EXTRA_CYCLE_ROUNDS, 4)
+        val breakMinutes = intent.getIntExtra(FocusAlarmScheduler.EXTRA_BREAK_MINUTES, 5)
 
         val repo = (application as FocusApplication).repository
 
@@ -110,6 +113,9 @@ class AlarmRingActivity : ComponentActivity() {
                             putExtra(FocusMonitorService.EXTRA_VIBRATE_ENABLED, vibrateEnabled)
                             putExtra(FocusMonitorService.EXTRA_DND_ENABLED, dndEnabled)
                             putExtra(FocusMonitorService.EXTRA_ALARM_ID, alarmId)
+                            putExtra(FocusMonitorService.EXTRA_CYCLE_MODE, cycleEnabled)
+                            putExtra(FocusMonitorService.EXTRA_CYCLE_ROUNDS, cycleRounds)
+                            putExtra(FocusMonitorService.EXTRA_BREAK_MINUTES, breakMinutes)
                         }
                         ContextCompat.startForegroundService(this, startIntent)
                         finish()
@@ -124,6 +130,9 @@ class AlarmRingActivity : ComponentActivity() {
                             soundEnabled = soundEnabled,
                             vibrateEnabled = vibrateEnabled,
                             dndEnabled = dndEnabled,
+                            cycleEnabled = cycleEnabled,
+                            cycleRounds = cycleRounds,
+                            breakMinutes = breakMinutes,
                             snoozeMinutes = 5
                         )
                         finish()

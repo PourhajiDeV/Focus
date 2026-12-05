@@ -13,9 +13,11 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,19 +35,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.min
-import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -62,8 +66,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,18 +78,27 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.sp
 import com.focus.app.FocusApplication
 import com.focus.app.data.ActiveSessionState
+import com.focus.app.data.SessionPhase
 import com.focus.app.service.FocusMonitorService
 import com.focus.app.ui.components.AnimatedHeartBadge
 import com.focus.app.ui.theme.FocusTheme
 import com.focus.app.ui.theme.LocalStrings
 import com.focus.app.util.AllowedAppsHelper
 import com.focus.app.util.TimeFormatters
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class FocusLockActivity : ComponentActivity() {
 
@@ -116,8 +131,17 @@ class FocusLockActivity : ComponentActivity() {
             ) {
                 FocusLockScreen(
                     activeState = active,
+                    antiImpulseGuardEnabled = prefs.antiImpulseGuardEnabled,
+                    extraAllowedPackages = prefs.extraAllowedPackages,
                     onOpenPhone = { AllowedAppsHelper.openDefaultPhone(this) },
                     onOpenSms = { AllowedAppsHelper.openDefaultSms(this) },
+                    onOpenExtraApp = { pkg -> AllowedAppsHelper.openPackage(this, pkg) },
+                    onSkipBreak = {
+                        val skipIntent = Intent(this, FocusMonitorService::class.java).apply {
+                            action = FocusMonitorService.ACTION_SKIP_BREAK
+                        }
+                        startService(skipIntent)
+                    },
                     onCancelSession = { reason ->
                         val cancelIntent = Intent(this, FocusMonitorService::class.java).apply {
                             action = FocusMonitorService.ACTION_CANCEL_SESSION
@@ -153,13 +177,28 @@ class FocusLockActivity : ComponentActivity() {
 @Composable
 private fun FocusLockScreen(
     activeState: ActiveSessionState,
+    antiImpulseGuardEnabled: Boolean,
+    extraAllowedPackages: Set<String>,
     onOpenPhone: () -> Unit,
     onOpenSms: () -> Unit,
+    onOpenExtraApp: (String) -> Unit,
+    onSkipBreak: () -> Unit,
     onCancelSession: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val strings = LocalStrings.current
     var showCancelDialog by remember { mutableStateOf(false) }
     var cancelReason by remember { mutableStateOf("") }
+
+    val extraApps = remember(extraAllowedPackages) {
+        val pm = context.packageManager
+        extraAllowedPackages.mapNotNull { pkg ->
+            runCatching {
+                val appInfo = pm.getApplicationInfo(pkg, 0)
+                pkg to pm.getApplicationLabel(appInfo).toString()
+            }.getOrNull()
+        }
+    }
 
     val pulseTransition = rememberInfiniteTransition(label = "lockPulse")
     val glowAlpha by pulseTransition.animateFloat(
@@ -172,10 +211,11 @@ private fun FocusLockScreen(
         label = "glowAlpha"
     )
 
+    val isBreak = activeState.phase == SessionPhase.BREAK
     val totalSec = activeState.plannedDurationSeconds.coerceAtLeast(1L)
     val progress = (activeState.remainingSeconds.toFloat() / totalSec.toFloat()).coerceIn(0f, 1f)
 
-    val primary = MaterialTheme.colorScheme.primary
+    val primary = if (isBreak) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
     val track = MaterialTheme.colorScheme.surfaceVariant
 
@@ -192,8 +232,8 @@ private fun FocusLockScreen(
                     .widthIn(max = 520.dp)
                     .fillMaxSize()
             ) {
-                val dialSize = min(maxWidth * 0.64f, maxHeight * 0.36f).coerceIn(176.dp, 256.dp)
-                val countdownSize = if (maxWidth < 360.dp) 38.sp else 46.sp
+                val dialSize = min(maxWidth * 0.64f, maxHeight * 0.35f).coerceIn(170.dp, 250.dp)
+                val countdownSize = if (maxWidth < 360.dp) 36.sp else 44.sp
 
                 Column(
                     modifier = Modifier
@@ -206,30 +246,54 @@ private fun FocusLockScreen(
                 ) {
                     // Top Status Header
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Surface(
-                            shape = RoundedCornerShape(24.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            Surface(
+                                shape = RoundedCornerShape(24.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Shield,
-                                    contentDescription = null,
-                                    tint = primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = strings.focusLockActive,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isBreak) Icons.Rounded.Coffee else Icons.Rounded.Shield,
+                                        contentDescription = null,
+                                        tint = primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = if (isBreak) strings.breakTimeActive else strings.focusLockActive,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            if (activeState.isCycleMode) {
+                                Surface(
+                                    shape = RoundedCornerShape(24.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                ) {
+                                    Text(
+                                        text = "${activeState.currentRound}/${activeState.totalRounds}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = primary,
+                                        modifier = Modifier.padding(
+                                            horizontal = 12.dp,
+                                            vertical = 8.dp
+                                        )
+                                    )
+                                }
                             }
                         }
+
                         Spacer(modifier = Modifier.height(10.dp))
                         AnimatedHeartBadge()
                         Spacer(modifier = Modifier.height(12.dp))
@@ -243,7 +307,7 @@ private fun FocusLockScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = strings.onlyPhoneAndSmsOpen,
+                            text = if (isBreak) strings.breakTimeSubtitle else strings.onlyPhoneAndSmsOpen,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -278,7 +342,7 @@ private fun FocusLockScreen(
 
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(
-                                imageVector = Icons.Rounded.Lock,
+                                imageVector = if (isBreak) Icons.Rounded.Coffee else Icons.Rounded.Lock,
                                 contentDescription = null,
                                 tint = primary,
                                 modifier = Modifier.size(24.dp)
@@ -307,30 +371,93 @@ private fun FocusLockScreen(
                         }
                     }
 
-                    // Bottom Allowed Apps + Cancel Action
+                    // Bottom Allowed Apps + Break Skip / Cancel Action
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            AllowedAppButton(
-                                modifier = Modifier.weight(1f),
-                                icon = Icons.Rounded.Phone,
-                                label = strings.phone,
-                                onClick = onOpenPhone
-                            )
-                            AllowedAppButton(
-                                modifier = Modifier.weight(1f),
-                                icon = Icons.Rounded.Sms,
-                                label = strings.messages,
-                                onClick = onOpenSms
-                            )
+                        if (isBreak) {
+                            Button(
+                                onClick = onSkipBreak,
+                                shape = RoundedCornerShape(24.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                )
+                            ) {
+                                Icon(Icons.Rounded.SkipNext, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(strings.skipBreak)
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                AllowedAppButton(
+                                    modifier = Modifier.weight(1f),
+                                    icon = Icons.Rounded.Phone,
+                                    label = strings.phone,
+                                    onClick = onOpenPhone
+                                )
+                                AllowedAppButton(
+                                    modifier = Modifier.weight(1f),
+                                    icon = Icons.Rounded.Sms,
+                                    label = strings.messages,
+                                    onClick = onOpenSms
+                                )
+                            }
+
+                            if (extraApps.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                LazyRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    items(extraApps) { (pkg, appName) ->
+                                        Surface(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .clickable { onOpenExtraApp(pkg) },
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = MaterialTheme.colorScheme.surface,
+                                            border = BorderStroke(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                                            )
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(
+                                                    horizontal = 12.dp,
+                                                    vertical = 8.dp
+                                                ),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Apps,
+                                                    contentDescription = null,
+                                                    tint = primary,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Text(
+                                                    text = appName,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
                         OutlinedButton(
                             onClick = { showCancelDialog = true },
@@ -363,6 +490,19 @@ private fun FocusLockScreen(
             strings.quickReasonUrgent,
             strings.quickReasonFinished
         )
+        val remainingMinutesText = TimeFormatters.formatActualDuration(
+            activeState.remainingSeconds,
+            strings.isPersian
+        )
+        val encouragement = if (strings.isPersian) {
+            "فقط $remainingMinutesText باقی مانده. ${strings.endFocusDialogBody}"
+        } else {
+            "Only $remainingMinutesText remaining. ${strings.endFocusDialogBody}"
+        }
+
+        var holdProgress by remember { mutableFloatStateOf(0f) }
+        val scope = rememberCoroutineScope()
+
         AlertDialog(
             onDismissRequest = { showCancelDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
@@ -370,7 +510,7 @@ private fun FocusLockScreen(
             text = {
                 Column {
                     Text(
-                        text = strings.endFocusDialogBody,
+                        text = encouragement,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -398,20 +538,80 @@ private fun FocusLockScreen(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    if (antiImpulseGuardEnabled) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = strings.holdToEndHint,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.tertiary
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .pointerInput(Unit) {
+                                    detectTapGestures(
+                                        onPress = {
+                                            val job = scope.launch {
+                                                val totalMs = 5000L
+                                                val stepMs = 50L
+                                                var elapsed = 0L
+                                                while (elapsed < totalMs) {
+                                                    delay(stepMs)
+                                                    elapsed += stepMs
+                                                    holdProgress = (elapsed.toFloat() / totalMs.toFloat())
+                                                        .coerceIn(0f, 1f)
+                                                }
+                                                showCancelDialog = false
+                                                onCancelSession(cancelReason)
+                                            }
+                                            tryAwaitRelease()
+                                            job.cancel()
+                                            holdProgress = 0f
+                                        }
+                                    )
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(holdProgress)
+                                    .background(MaterialTheme.colorScheme.tertiary)
+                            )
+                            Text(
+                                text = strings.hold5sButton,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (holdProgress > 0.5f) {
+                                    MaterialTheme.colorScheme.onTertiary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                        }
+                    }
                 }
             },
             confirmButton = {
-                Button(
-                    onClick = {
-                        showCancelDialog = false
-                        onCancelSession(cancelReason)
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.tertiary,
-                        contentColor = MaterialTheme.colorScheme.onTertiary
-                    )
-                ) {
-                    Text(strings.saveAndEnd)
+                if (!antiImpulseGuardEnabled) {
+                    Button(
+                        onClick = {
+                            showCancelDialog = false
+                            onCancelSession(cancelReason)
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.tertiary,
+                            contentColor = MaterialTheme.colorScheme.onTertiary
+                        )
+                    ) {
+                        Text(strings.saveAndEnd)
+                    }
                 }
             },
             dismissButton = {
