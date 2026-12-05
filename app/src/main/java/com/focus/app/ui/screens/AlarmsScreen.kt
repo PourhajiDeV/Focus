@@ -9,12 +9,16 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -102,12 +106,18 @@ fun AlarmsScreen(viewModel: FocusViewModel) {
             }
         }
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 20.dp, vertical = 16.dp)
+                .padding(innerPadding),
+            contentAlignment = Alignment.TopCenter
         ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 560.dp)
+                    .fillMaxSize()
+                    .padding(horizontal = 18.dp, vertical = 16.dp)
+            ) {
             Text(
                 text = strings.focusAlarmsTitle,
                 style = MaterialTheme.typography.headlineMedium,
@@ -176,6 +186,7 @@ fun AlarmsScreen(viewModel: FocusViewModel) {
                     }
                     item { Spacer(modifier = Modifier.height(72.dp)) }
                 }
+            }
             }
         }
     }
@@ -247,7 +258,9 @@ private fun AlarmCard(
                 Text(
                     text = alarm.label,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = activeAlpha)
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = activeAlpha),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -259,7 +272,10 @@ private fun AlarmCard(
                     Text(
                         text = TimeFormatters.formatRepeatMask(alarm.repeatDaysMask, strings.isPersian),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = activeAlpha)
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = activeAlpha),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     if (alarm.soundEnabled) {
                         Icon(
@@ -409,13 +425,15 @@ private fun AlarmEditorDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     strings.dayShortLabels.forEach { (dayLabel, bitIndex) ->
                         val isDayOn = (repeatMask and (1 shl bitIndex)) != 0
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .weight(1f)
+                                .aspectRatio(1f)
+                                .sizeIn(maxWidth = 36.dp, maxHeight = 36.dp)
                                 .clip(CircleShape)
                                 .background(
                                     if (isDayOn) {

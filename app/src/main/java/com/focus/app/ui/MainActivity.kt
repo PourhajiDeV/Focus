@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import com.focus.app.ui.screens.AlarmsScreen
 import com.focus.app.ui.screens.HistoryScreen
 import com.focus.app.ui.screens.SettingsScreen
@@ -145,7 +146,14 @@ private fun MainShell(
                                 contentDescription = dest.label
                             )
                         },
-                        label = { Text(dest.label) },
+                        label = {
+                            Text(
+                                text = dest.label,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.onPrimary,
                             selectedTextColor = MaterialTheme.colorScheme.primary,

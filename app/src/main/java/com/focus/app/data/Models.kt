@@ -55,9 +55,9 @@ data class FocusStats(
 
 data class AppPreferences(
     val darkTheme: Boolean = true,
-    val isPersian: Boolean = true,
+    val isPersian: Boolean = false,
     val defaultDurationMinutes: Int = 25,
-    val defaultLabel: String = "تمرکز عمیق",
+    val defaultLabel: String = "Deep Focus",
     val defaultSoundEnabled: Boolean = true,
     val defaultVibrateEnabled: Boolean = true,
     val defaultDndEnabled: Boolean = true

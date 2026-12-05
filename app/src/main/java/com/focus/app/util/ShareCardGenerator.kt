@@ -11,12 +11,19 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
 import androidx.core.content.FileProvider
+import androidx.core.content.res.ResourcesCompat
+import com.focus.app.R
 import com.focus.app.data.FocusSession
 import com.focus.app.data.FocusStats
 import com.focus.app.data.SessionStatus
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.math.min
 
 object ShareCardGenerator {
 
@@ -24,7 +31,7 @@ object ShareCardGenerator {
         context: Context,
         session: FocusSession,
         stats: FocusStats,
-        isPersian: Boolean = true
+        isPersian: Boolean = false
     ) {
         val statusText = if (isPersian) {
             if (session.status == SessionStatus.COMPLETED) "تمرکز تکمیل شد" else "پایان زودهنگام"
@@ -60,6 +67,7 @@ object ShareCardGenerator {
         }
 
         val bitmap = renderCardBitmap(
+            context = context,
             headline = statusText,
             title = session.label,
             bigMetric = durationText,
@@ -75,7 +83,7 @@ object ShareCardGenerator {
     fun shareSummary(
         context: Context,
         stats: FocusStats,
-        isPersian: Boolean = true
+        isPersian: Boolean = false
     ) {
         val todayText = TimeFormatters.formatMinutesSummary(stats.todayMinutes, isPersian)
         val plainText = if (isPersian) {
@@ -97,6 +105,7 @@ object ShareCardGenerator {
         }
 
         val bitmap = renderCardBitmap(
+            context = context,
             headline = if (isPersian) "خلاصه تمرکز روزانه" else "DAILY FOCUS SUMMARY",
             title = if (isPersian) "ادامه بده هانیه" else "Stay Intentional",
             bigMetric = todayText,
@@ -148,6 +157,7 @@ object ShareCardGenerator {
     }
 
     private fun renderCardBitmap(
+        context: Context,
         headline: String,
         title: String,
         bigMetric: String,
@@ -160,6 +170,17 @@ object ShareCardGenerator {
         val height = 1350
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
+
+        val regularTypeface = if (isPersian) {
+            ResourcesCompat.getFont(context, R.font.vazirmatn_regular) ?: Typeface.DEFAULT
+        } else {
+            Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+        }
+        val boldTypeface = if (isPersian) {
+            ResourcesCompat.getFont(context, R.font.vazirmatn_bold) ?: Typeface.DEFAULT_BOLD
+        } else {
+            Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        }
 
         // Deep turquoise background gradient
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -188,6 +209,10 @@ object ShareCardGenerator {
 
         // Outer glass card
         val cardRect = RectF(72f, 96f, width - 72f, height - 96f)
+        val innerLeft = cardRect.left + 60f
+        val innerRight = cardRect.right - 60f
+        val innerWidth = innerRight - innerLeft
+
         val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#CC0D2328")
         }
@@ -201,7 +226,7 @@ object ShareCardGenerator {
         canvas.drawRoundRect(cardRect, 56f, 56f, cardBorderPaint)
 
         // Vector emblem at top-left
-        val iconCx = 176f
+        val iconCx = innerLeft + 44f
         val iconCy = 204f
         val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -210,7 +235,7 @@ object ShareCardGenerator {
             color = Color.parseColor("#2DD4BF")
         }
         canvas.drawArc(
-            RectF(iconCx - 38f, iconCy - 38f, iconCx + 38f, iconCy + 38f),
+            RectF(iconCx - 36f, iconCy - 36f, iconCx + 36f, iconCy + 36f),
             -60f,
             300f,
             false,
@@ -219,80 +244,139 @@ object ShareCardGenerator {
         val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#ECFEFF")
         }
-        canvas.drawCircle(iconCx, iconCy, 12f, dotPaint)
+        canvas.drawCircle(iconCx, iconCy, 11f, dotPaint)
 
         // Brand name
         val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#ECFEFF")
-            textSize = 44f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            letterSpacing = 0.18f
+            textSize = 42f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            letterSpacing = 0.16f
         }
-        canvas.drawText("FOCUS", 244f, 219f, brandPaint)
+        canvas.drawText("FOCUS", iconCx + 66f, 218f, brandPaint)
 
         // Dedication vector heart + label at top-right
-        drawVectorHeart(canvas, 916f, 204f, 18f, Color.parseColor("#FB7185"))
+        val heartCx = innerRight - 20f
+        drawVectorHeart(canvas, heartCx, 204f, 17f, Color.parseColor("#FB7185"))
         val dedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#A5F3FC")
-            textSize = 26f
+            textSize = 27f
             textAlign = Paint.Align.RIGHT
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = boldTypeface
         }
         val dedicationText = if (isPersian) "اختصاصی هانیه" else "For Hanieh"
-        canvas.drawText(dedicationText, 884f, 214f, dedPaint)
+        canvas.drawText(dedicationText, heartCx - 34f, 213f, dedPaint)
 
-        // Status pill
+        // Dynamic Status Pill (auto-sized to text so text NEVER overflows!)
         val accentHex = if (isCompleted) "#14E0D4" else "#F59E0B"
+        val pillTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor(accentHex)
+            textSize = 27f
+            typeface = boldTypeface
+            if (!isPersian) letterSpacing = 0.06f
+        }
+        val iconBlockWidth = 46f
+        val pillHorizontalPad = 34f
+        val maxTextWidth = innerWidth - iconBlockWidth - (pillHorizontalPad * 2f)
+        while (pillTextPaint.measureText(headline) > maxTextWidth && pillTextPaint.textSize > 18f) {
+            pillTextPaint.textSize -= 1f
+        }
+        val measuredHeadlineWidth = pillTextPaint.measureText(headline)
+        val pillWidth = min(
+            innerWidth,
+            pillHorizontalPad + iconBlockWidth + measuredHeadlineWidth + pillHorizontalPad
+        )
+        val pillLeft = if (isPersian) innerRight - pillWidth else innerLeft
+        val pillRight = pillLeft + pillWidth
+        val pillTop = 296f
+        val pillBottom = 372f
+        val pillCenterY = (pillTop + pillBottom) / 2f
+
         val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = if (isCompleted) Color.parseColor("#2614E0D4") else Color.parseColor("#26F59E0B")
         }
-        val pillRect = RectF(132f, 300f, 560f, 376f)
-        canvas.drawRoundRect(pillRect, 38f, 38f, pillBg)
+        canvas.drawRoundRect(RectF(pillLeft, pillTop, pillRight, pillBottom), 38f, 38f, pillBg)
 
-        // Vector check or pause mark inside pill
+        val pillBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+            color = Color.parseColor(accentHex).let { c ->
+                Color.argb(90, Color.red(c), Color.green(c), Color.blue(c))
+            }
+        }
+        canvas.drawRoundRect(RectF(pillLeft, pillTop, pillRight, pillBottom), 38f, 38f, pillBorder)
+
         val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 6f
+            strokeWidth = 5.5f
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
             color = Color.parseColor(accentHex)
         }
+
+        val iconCenterX = if (isPersian) {
+            pillRight - pillHorizontalPad - 14f
+        } else {
+            pillLeft + pillHorizontalPad + 14f
+        }
         if (isCompleted) {
             val checkPath = Path().apply {
-                moveTo(168f, 338f)
-                lineTo(182f, 352f)
-                lineTo(206f, 326f)
+                moveTo(iconCenterX - 13f, pillCenterY)
+                lineTo(iconCenterX - 3f, pillCenterY + 10f)
+                lineTo(iconCenterX + 15f, pillCenterY - 10f)
             }
             canvas.drawPath(checkPath, markPaint)
         } else {
-            canvas.drawCircle(186f, 338f, 16f, markPaint)
+            canvas.drawCircle(iconCenterX, pillCenterY, 13f, markPaint)
         }
 
-        val pillTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor(accentHex)
-            textSize = 28f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        val baselineOffset = (pillTextPaint.descent() + pillTextPaint.ascent()) / 2f
+        if (isPersian) {
+            pillTextPaint.textAlign = Paint.Align.RIGHT
+            canvas.drawText(
+                headline,
+                iconCenterX - 28f,
+                pillCenterY - baselineOffset,
+                pillTextPaint
+            )
+        } else {
+            pillTextPaint.textAlign = Paint.Align.LEFT
+            canvas.drawText(
+                headline,
+                iconCenterX + 28f,
+                pillCenterY - baselineOffset,
+                pillTextPaint
+            )
         }
-        canvas.drawText(headline, 224f, 349f, pillTextPaint)
 
-        // Session Title
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        // Session Title (StaticLayout for safe wrapping and RTL support)
+        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#A5F3FC")
-            textSize = 50f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textSize = 48f
+            typeface = boldTypeface
         }
-        val trimmedTitle = if (title.length > 26) title.take(24) + "..." else title
-        canvas.drawText(trimmedTitle, 132f, 478f, titlePaint)
+        val titleLayout = StaticLayout.Builder
+            .obtain(title, 0, title.length, titlePaint, innerWidth.toInt())
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setMaxLines(2)
+            .setEllipsize(TextUtils.TruncateAt.END)
+            .build()
+
+        canvas.save()
+        canvas.translate(innerLeft, 412f)
+        titleLayout.draw(canvas)
+        canvas.restore()
 
         // Center Hero Metric Circle
         val heroCx = width / 2f
-        val heroCy = 700f
+        val heroCy = 708f
+        val heroRadius = 176f
         val heroTrack = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 18f
             color = Color.parseColor("#164E58")
         }
-        canvas.drawCircle(heroCx, heroCy, 178f, heroTrack)
+        canvas.drawCircle(heroCx, heroCy, heroRadius, heroTrack)
 
         val heroArc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -301,7 +385,12 @@ object ShareCardGenerator {
             color = Color.parseColor(accentHex)
         }
         canvas.drawArc(
-            RectF(heroCx - 178f, heroCy - 178f, heroCx + 178f, heroCy + 178f),
+            RectF(
+                heroCx - heroRadius,
+                heroCy - heroRadius,
+                heroCx + heroRadius,
+                heroCy + heroRadius
+            ),
             -90f,
             if (isCompleted) 360f else 220f,
             false,
@@ -310,21 +399,33 @@ object ShareCardGenerator {
 
         val bigMetricPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#ECFEFF")
-            textSize = if (bigMetric.length > 10) 48f else 74f
+            textSize = 72f
             textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = boldTypeface
         }
-        canvas.drawText(bigMetric, heroCx, heroCy + 22f, bigMetricPaint)
+        val maxCircleTextWidth = (heroRadius * 2f) - 72f
+        while (bigMetricPaint.measureText(bigMetric) > maxCircleTextWidth &&
+            bigMetricPaint.textSize > 26f
+        ) {
+            bigMetricPaint.textSize -= 2f
+        }
+        val metricOffset = (bigMetricPaint.descent() + bigMetricPaint.ascent()) / 2f
+        canvas.drawText(bigMetric, heroCx, heroCy - metricOffset, bigMetricPaint)
 
+        // Sub-metric text safely fitted to innerWidth
         val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#8FBEC2")
-            textSize = 28f
+            textSize = 27f
             textAlign = Paint.Align.CENTER
+            typeface = regularTypeface
         }
-        canvas.drawText(subMetric, heroCx, 945f, subPaint)
+        while (subPaint.measureText(subMetric) > innerWidth && subPaint.textSize > 18f) {
+            subPaint.textSize -= 1f
+        }
+        canvas.drawText(subMetric, heroCx, 952f, subPaint)
 
         // Bottom 3-column stats bar
-        val statsBox = RectF(128f, 1020f, width - 128f, 1188f)
+        val statsBox = RectF(innerLeft, 1018f, innerRight, 1188f)
         val statsBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#113038")
         }
@@ -332,25 +433,34 @@ object ShareCardGenerator {
 
         val colW = statsBox.width() / 3f
         drawStatColumn(
-            canvas,
-            statsBox.left + colW * 0.5f,
-            statsBox.top,
-            TimeFormatters.formatMinutesSummary(stats.todayMinutes, isPersian),
-            if (isPersian) "امروز" else "TODAY"
+            canvas = canvas,
+            centerX = statsBox.left + colW * 0.5f,
+            topY = statsBox.top,
+            maxColWidth = colW - 24f,
+            value = TimeFormatters.formatMinutesSummary(stats.todayMinutes, isPersian),
+            label = if (isPersian) "امروز" else "TODAY",
+            boldTypeface = boldTypeface,
+            regularTypeface = regularTypeface
         )
         drawStatColumn(
-            canvas,
-            statsBox.left + colW * 1.5f,
-            statsBox.top,
-            "${stats.completedCount}",
-            if (isPersian) "تکمیل‌شده" else "COMPLETED"
+            canvas = canvas,
+            centerX = statsBox.left + colW * 1.5f,
+            topY = statsBox.top,
+            maxColWidth = colW - 24f,
+            value = "${stats.completedCount}",
+            label = if (isPersian) "تکمیل‌شده" else "COMPLETED",
+            boldTypeface = boldTypeface,
+            regularTypeface = regularTypeface
         )
         drawStatColumn(
-            canvas,
-            statsBox.left + colW * 2.5f,
-            statsBox.top,
-            if (isPersian) "${stats.currentStreakDays} روز" else "${stats.currentStreakDays}d",
-            if (isPersian) "توالی" else "STREAK"
+            canvas = canvas,
+            centerX = statsBox.left + colW * 2.5f,
+            topY = statsBox.top,
+            maxColWidth = colW - 24f,
+            value = if (isPersian) "${stats.currentStreakDays} روز" else "${stats.currentStreakDays}d",
+            label = if (isPersian) "توالی" else "STREAK",
+            boldTypeface = boldTypeface,
+            regularTypeface = regularTypeface
         )
 
         return bitmap
@@ -388,20 +498,32 @@ object ShareCardGenerator {
         canvas: Canvas,
         centerX: Float,
         topY: Float,
+        maxColWidth: Float,
         value: String,
-        label: String
+        label: String,
+        boldTypeface: Typeface,
+        regularTypeface: Typeface
     ) {
         val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#2DD4BF")
-            textSize = if (value.length > 8) 32f else 40f
+            textSize = 38f
             textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = boldTypeface
         }
+        while (valPaint.measureText(value) > maxColWidth && valPaint.textSize > 20f) {
+            valPaint.textSize -= 1f
+        }
+
         val lblPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#8FBEC2")
-            textSize = 23f
+            textSize = 22f
             textAlign = Paint.Align.CENTER
+            typeface = regularTypeface
         }
+        while (lblPaint.measureText(label) > maxColWidth && lblPaint.textSize > 14f) {
+            lblPaint.textSize -= 1f
+        }
+
         canvas.drawText(value, centerX, topY + 76f, valPaint)
         canvas.drawText(label, centerX, topY + 124f, lblPaint)
     }

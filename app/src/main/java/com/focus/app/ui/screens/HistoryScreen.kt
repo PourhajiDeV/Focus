@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,7 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.focus.app.data.FocusSession
 import com.focus.app.data.SessionStatus
@@ -76,172 +80,213 @@ fun HistoryScreen(viewModel: FocusViewModel) {
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxSize()
+                .padding(horizontal = 18.dp, vertical = 16.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = strings.focusHistoryTitle,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = strings.savedLocallySubtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Button(
-                onClick = { ShareCardGenerator.shareSummary(context, stats, strings.isPersian) },
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Share,
-                    contentDescription = strings.share,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(strings.share)
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // KPI Stats Grid
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            StatTile(
-                modifier = Modifier.weight(1f),
-                icon = Icons.Rounded.Today,
-                value = TimeFormatters.formatMinutesSummary(stats.todayMinutes, strings.isPersian),
-                label = strings.statToday
-            )
-            StatTile(
-                modifier = Modifier.weight(1f),
-                icon = Icons.Rounded.CheckCircle,
-                value = "${stats.completedCount}",
-                label = strings.statCompleted
-            )
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            StatTile(
-                modifier = Modifier.weight(1f),
-                icon = Icons.Rounded.LocalFireDepartment,
-                value = if (strings.isPersian) {
-                    "${stats.currentStreakDays} روز"
-                } else {
-                    "${stats.currentStreakDays}d"
-                },
-                label = strings.statStreak
-            )
-            StatTile(
-                modifier = Modifier.weight(1f),
-                icon = Icons.AutoMirrored.Rounded.TrendingUp,
-                value = "${stats.completionRatePercent}%",
-                label = strings.statRate
-            )
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // Filter row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FilterChip(
-                selected = filter == HistoryFilter.ALL,
-                onClick = { filter = HistoryFilter.ALL },
-                label = { Text("${strings.filterAll} (${sessions.size})") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                )
-            )
-            FilterChip(
-                selected = filter == HistoryFilter.COMPLETED,
-                onClick = { filter = HistoryFilter.COMPLETED },
-                label = { Text("${strings.filterCompleted} (${stats.completedCount})") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                )
-            )
-            FilterChip(
-                selected = filter == HistoryFilter.CANCELLED,
-                onClick = { filter = HistoryFilter.CANCELLED },
-                label = { Text("${strings.filterCancelled} (${stats.cancelledCount})") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.tertiary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onTertiary
-                )
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        if (filtered.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = Icons.Rounded.History,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(44.dp)
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = strings.noSessionsTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground
+                        text = strings.focusHistoryTitle,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = strings.noSessionsSubtitle,
+                        text = strings.savedLocallySubtitle,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Button(
+                    onClick = { ShareCardGenerator.shareSummary(context, stats, strings.isPersian) },
+                    shape = RoundedCornerShape(18.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = strings.share,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = strings.share,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
-        } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // KPI Stats Grid
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(filtered, key = { it.id }) { session ->
-                    SessionCard(
-                        session = session,
-                        onShare = {
-                            ShareCardGenerator.shareSession(
-                                context,
-                                session,
-                                stats,
-                                strings.isPersian
+                StatTile(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.Today,
+                    value = TimeFormatters.formatMinutesSummary(stats.todayMinutes, strings.isPersian),
+                    label = strings.statToday
+                )
+                StatTile(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.CheckCircle,
+                    value = "${stats.completedCount}",
+                    label = strings.statCompleted
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                StatTile(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.LocalFireDepartment,
+                    value = if (strings.isPersian) {
+                        "${stats.currentStreakDays} روز"
+                    } else {
+                        "${stats.currentStreakDays}d"
+                    },
+                    label = strings.statStreak
+                )
+                StatTile(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.AutoMirrored.Rounded.TrendingUp,
+                    value = "${stats.completionRatePercent}%",
+                    label = strings.statRate
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Responsive horizontal scrollable Filter Chips
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item {
+                    FilterChip(
+                        selected = filter == HistoryFilter.ALL,
+                        onClick = { filter = HistoryFilter.ALL },
+                        label = {
+                            Text(
+                                text = "${strings.filterAll} (${sessions.size})",
+                                maxLines = 1,
+                                softWrap = false
                             )
                         },
-                        onDelete = { viewModel.deleteSession(session.id) }
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                        )
                     )
                 }
-                item { Spacer(modifier = Modifier.height(16.dp)) }
+                item {
+                    FilterChip(
+                        selected = filter == HistoryFilter.COMPLETED,
+                        onClick = { filter = HistoryFilter.COMPLETED },
+                        label = {
+                            Text(
+                                text = "${strings.filterCompleted} (${stats.completedCount})",
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = filter == HistoryFilter.CANCELLED,
+                        onClick = { filter = HistoryFilter.CANCELLED },
+                        label = {
+                            Text(
+                                text = "${strings.filterCancelled} (${stats.cancelledCount})",
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.tertiary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onTertiary
+                        )
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            if (filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = Icons.Rounded.History,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(44.dp)
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = strings.noSessionsTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = strings.noSessionsSubtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(filtered, key = { it.id }) { session ->
+                        SessionCard(
+                            session = session,
+                            onShare = {
+                                ShareCardGenerator.shareSession(
+                                    context,
+                                    session,
+                                    stats,
+                                    strings.isPersian
+                                )
+                            },
+                            onDelete = { viewModel.deleteSession(session.id) }
+                        )
+                    }
+                    item { Spacer(modifier = Modifier.height(16.dp)) }
+                }
             }
         }
     }
@@ -262,12 +307,12 @@ private fun StatTile(
         )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
@@ -276,21 +321,25 @@ private fun StatTile(
                     imageVector = icon,
                     contentDescription = label,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
             Spacer(modifier = Modifier.width(10.dp))
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = value,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = label,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -326,7 +375,7 @@ private fun SessionCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(statusColor.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center
@@ -335,7 +384,7 @@ private fun SessionCard(
                     imageVector = if (isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,
                     contentDescription = session.status.name,
                     tint = statusColor,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(21.dp)
                 )
             }
 
@@ -349,7 +398,10 @@ private fun SessionCard(
                     Text(
                         text = session.label,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -359,6 +411,8 @@ private fun SessionCard(
                             text = if (isCompleted) strings.statusCompleted else strings.statusCancelled,
                             style = MaterialTheme.typography.labelMedium,
                             color = statusColor,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }
@@ -369,7 +423,9 @@ private fun SessionCard(
                 Text(
                     text = "${TimeFormatters.formatActualDuration(session.actualDurationSeconds, strings.isPersian)} / ${session.plannedDurationMinutes} ${strings.minutesUnit}  |  ${TimeFormatters.formatDateTime(session.startedAtMillis, strings.isPersian)}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
 
                 if (!isCompleted && session.cancelReason.isNotBlank()) {
@@ -377,7 +433,9 @@ private fun SessionCard(
                     Text(
                         text = "${strings.notePrefix} ${session.cancelReason}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.tertiary
+                        color = MaterialTheme.colorScheme.tertiary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
