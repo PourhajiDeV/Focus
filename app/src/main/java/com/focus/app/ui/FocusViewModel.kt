@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.focus.app.FocusApplication
 import com.focus.app.alarm.FocusAlarmScheduler
 import com.focus.app.data.ActiveSessionState
@@ -12,11 +13,26 @@ import com.focus.app.data.FocusAlarm
 import com.focus.app.data.FocusSession
 import com.focus.app.data.FocusStats
 import com.focus.app.service.FocusMonitorService
+import com.focus.app.util.AppUpdateManager
 import com.focus.app.util.PermissionStatus
 import com.focus.app.util.PermissionsHelper
+import com.focus.app.util.ReleaseInfo
+import com.focus.app.util.UpdateCheckResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.io.File
+
+sealed class UpdateUiState {
+    data object Idle : UpdateUiState()
+    data object Checking : UpdateUiState()
+    data class Available(val currentVersion: String, val release: ReleaseInfo) : UpdateUiState()
+    data class UpToDate(val currentVersion: String) : UpdateUiState()
+    data class Downloading(val release: ReleaseInfo, val progressPercent: Int) : UpdateUiState()
+    data class ReadyToInstall(val release: ReleaseInfo, val apkFile: File) : UpdateUiState()
+    data class Error(val message: String) : UpdateUiState()
+}
 
 class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -32,6 +48,11 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _permissionStatus = MutableStateFlow(PermissionsHelper.getStatus(appContext))
     val permissionStatus: StateFlow<PermissionStatus> = _permissionStatus.asStateFlow()
+
+    private val _updateState = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
+    val updateState: StateFlow<UpdateUiState> = _updateState.asStateFlow()
+
+    val currentAppVersion: String = AppUpdateManager.getCurrentVersionName(appContext)
 
     fun refreshPermissions() {
         _permissionStatus.value = PermissionsHelper.getStatus(appContext)
@@ -105,6 +126,10 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setDailyGoalMinutes(minutes: Int) {
+        repository.updatePreferences { it.copy(dailyGoalMinutes = minutes.coerceIn(30, 480)) }
+    }
+
     fun setDefaultSound(enabled: Boolean) {
         repository.updatePreferences { it.copy(defaultSoundEnabled = enabled) }
     }
@@ -115,5 +140,66 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setDefaultDnd(enabled: Boolean) {
         repository.updatePreferences { it.copy(defaultDndEnabled = enabled) }
+    }
+
+    fun checkForUpdates() {
+        if (_updateState.value is UpdateUiState.Checking ||
+            _updateState.value is UpdateUiState.Downloading
+        ) {
+            return
+        }
+        _updateState.value = UpdateUiState.Checking
+        viewModelScope.launch {
+            when (val res = AppUpdateManager.checkForUpdate(appContext)) {
+                is UpdateCheckResult.UpdateAvailable -> {
+                    _updateState.value = UpdateUiState.Available(res.currentVersion, res.release)
+                }
+                is UpdateCheckResult.UpToDate -> {
+                    _updateState.value = UpdateUiState.UpToDate(res.currentVersion)
+                }
+                is UpdateCheckResult.Error -> {
+                    _updateState.value = UpdateUiState.Error(res.message)
+                }
+            }
+        }
+    }
+
+    fun downloadAndInstallUpdate(release: ReleaseInfo) {
+        _updateState.value = UpdateUiState.Downloading(release, 0)
+        viewModelScope.launch {
+            val result = AppUpdateManager.downloadApk(
+                context = appContext,
+                downloadUrl = release.apkDownloadUrl,
+                expectedBytes = release.apkSizeBytes,
+                onProgress = { pct ->
+                    _updateState.value = UpdateUiState.Downloading(release, pct)
+                }
+            )
+            result.onSuccess { file ->
+                _updateState.value = UpdateUiState.ReadyToInstall(release, file)
+                if (AppUpdateManager.canInstallPackages(appContext)) {
+                    AppUpdateManager.launchApkInstaller(appContext, file)
+                } else {
+                    AppUpdateManager.openInstallPermissionSettings(appContext)
+                }
+            }.onFailure { err ->
+                _updateState.value = UpdateUiState.Error(err.message ?: "Download failed")
+            }
+        }
+    }
+
+    fun triggerPendingInstall() {
+        val state = _updateState.value
+        if (state is UpdateUiState.ReadyToInstall) {
+            if (AppUpdateManager.canInstallPackages(appContext)) {
+                AppUpdateManager.launchApkInstaller(appContext, state.apkFile)
+            } else {
+                AppUpdateManager.openInstallPermissionSettings(appContext)
+            }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        _updateState.value = UpdateUiState.Idle
     }
 }

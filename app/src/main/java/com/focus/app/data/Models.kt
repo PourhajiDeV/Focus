@@ -57,6 +57,7 @@ data class AppPreferences(
     val darkTheme: Boolean = true,
     val isPersian: Boolean = false,
     val defaultDurationMinutes: Int = 25,
+    val dailyGoalMinutes: Int = 120,
     val defaultLabel: String = "Deep Focus",
     val defaultSoundEnabled: Boolean = true,
     val defaultVibrateEnabled: Boolean = true,

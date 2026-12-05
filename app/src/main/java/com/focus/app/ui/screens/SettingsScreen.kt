@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Layers
@@ -29,17 +29,23 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.QueryStats
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -48,11 +54,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.focus.app.ui.FocusViewModel
+import com.focus.app.ui.UpdateUiState
 import com.focus.app.ui.components.AnimatedHeartBadge
 import com.focus.app.ui.theme.LocalStrings
 import com.focus.app.util.PermissionsHelper
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(
@@ -63,6 +73,7 @@ fun SettingsScreen(
     val strings = LocalStrings.current
     val prefs by viewModel.preferences.collectAsState()
     val perms by viewModel.permissionStatus.collectAsState()
+    val updateState by viewModel.updateState.collectAsState()
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -93,168 +104,383 @@ fun SettingsScreen(
                 AnimatedHeartBadge()
             }
 
-        // Appearance & Defaults
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = strings.appearanceSection,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-
-                SettingsSwitchRow(
-                    icon = Icons.Rounded.Language,
-                    title = strings.persianLanguageTitle,
-                    subtitle = strings.persianLanguageSubtitle,
-                    checked = prefs.isPersian,
-                    onCheckedChange = { viewModel.setPersianLanguage(it) }
-                )
-                SettingsSwitchRow(
-                    icon = if (prefs.darkTheme) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
-                    title = strings.darkThemeTitle,
-                    subtitle = strings.darkThemeSubtitle,
-                    checked = prefs.darkTheme,
-                    onCheckedChange = { viewModel.setDarkTheme(it) }
-                )
-                SettingsSwitchRow(
-                    icon = Icons.Rounded.Alarm,
-                    title = strings.defaultSoundTitle,
-                    subtitle = strings.defaultSoundSubtitle,
-                    checked = prefs.defaultSoundEnabled,
-                    onCheckedChange = { viewModel.setDefaultSound(it) }
-                )
-                SettingsSwitchRow(
-                    icon = Icons.Rounded.NotificationsOff,
-                    title = strings.defaultDndTitle,
-                    subtitle = strings.defaultDndSubtitle,
-                    checked = prefs.defaultDndEnabled,
-                    onCheckedChange = { viewModel.setDefaultDnd(it) }
-                )
-            }
-        }
-
-        // Required & Huawei Permissions
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = strings.permissionsSectionTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = strings.permissionsSectionSubtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-
-                PermissionRow(
-                    icon = Icons.Rounded.QueryStats,
-                    title = strings.permUsageTitle,
-                    subtitle = strings.permUsageSubtitle,
-                    granted = perms.usageAccess,
-                    allowLabel = strings.allow,
-                    onEnable = { PermissionsHelper.openUsageAccessSettings(context) }
-                )
-                PermissionRow(
-                    icon = Icons.Rounded.Layers,
-                    title = strings.permOverlayTitle,
-                    subtitle = strings.permOverlaySubtitle,
-                    granted = perms.overlayPermission,
-                    allowLabel = strings.allow,
-                    onEnable = { PermissionsHelper.openOverlaySettings(context) }
-                )
-                PermissionRow(
-                    icon = Icons.Rounded.Alarm,
-                    title = strings.permExactAlarmTitle,
-                    subtitle = strings.permExactAlarmSubtitle,
-                    granted = perms.exactAlarms,
-                    allowLabel = strings.allow,
-                    onEnable = { PermissionsHelper.openExactAlarmSettings(context) }
-                )
-                PermissionRow(
-                    icon = Icons.Rounded.NotificationsActive,
-                    title = strings.permNotificationsTitle,
-                    subtitle = strings.permNotificationsSubtitle,
-                    granted = perms.notifications,
-                    allowLabel = strings.allow,
-                    onEnable = onRequestNotificationPermission
-                )
-                PermissionRow(
-                    icon = Icons.Rounded.NotificationsOff,
-                    title = strings.permDndTitle,
-                    subtitle = strings.permDndSubtitle,
-                    granted = perms.dndAccess,
-                    allowLabel = strings.allow,
-                    onEnable = { PermissionsHelper.openDndAccessSettings(context) }
-                )
-                PermissionRow(
-                    icon = Icons.Rounded.BatteryChargingFull,
-                    title = strings.permBatteryTitle,
-                    subtitle = if (PermissionsHelper.isHuaweiOrHonorDevice()) {
-                        strings.permBatteryHuaweiSubtitle
-                    } else {
-                        strings.permBatteryDefaultSubtitle
-                    },
-                    granted = perms.batteryOptimizationIgnored,
-                    allowLabel = strings.allow,
-                    onEnable = {
-                        if (PermissionsHelper.isHuaweiOrHonorDevice()) {
-                            PermissionsHelper.openHuaweiAppLaunchSettings(context)
-                        } else {
-                            PermissionsHelper.openBatteryOptimizationSettings(context)
-                        }
-                    }
-                )
-            }
-        }
-
-        // Offline Privacy Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-            )
-        ) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
+            // Appearance & Defaults
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.VerifiedUser,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(28.dp)
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = strings.offlinePrivacyTitle,
+                        text = strings.appearanceSection,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = MaterialTheme.colorScheme.primary
                     )
-                    Text(
-                        text = strings.offlinePrivacyDesc,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.Language,
+                        title = strings.persianLanguageTitle,
+                        subtitle = strings.persianLanguageSubtitle,
+                        checked = prefs.isPersian,
+                        onCheckedChange = { viewModel.setPersianLanguage(it) }
+                    )
+                    SettingsSwitchRow(
+                        icon = if (prefs.darkTheme) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
+                        title = strings.darkThemeTitle,
+                        subtitle = strings.darkThemeSubtitle,
+                        checked = prefs.darkTheme,
+                        onCheckedChange = { viewModel.setDarkTheme(it) }
+                    )
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.Alarm,
+                        title = strings.defaultSoundTitle,
+                        subtitle = strings.defaultSoundSubtitle,
+                        checked = prefs.defaultSoundEnabled,
+                        onCheckedChange = { viewModel.setDefaultSound(it) }
+                    )
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.NotificationsOff,
+                        title = strings.defaultDndTitle,
+                        subtitle = strings.defaultDndSubtitle,
+                        checked = prefs.defaultDndEnabled,
+                        onCheckedChange = { viewModel.setDefaultDnd(it) }
                     )
                 }
             }
+
+            // Required & Huawei Permissions
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = strings.permissionsSectionTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = strings.permissionsSectionSubtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    PermissionRow(
+                        icon = Icons.Rounded.QueryStats,
+                        title = strings.permUsageTitle,
+                        subtitle = strings.permUsageSubtitle,
+                        granted = perms.usageAccess,
+                        allowLabel = strings.allow,
+                        onEnable = { PermissionsHelper.openUsageAccessSettings(context) }
+                    )
+                    PermissionRow(
+                        icon = Icons.Rounded.Layers,
+                        title = strings.permOverlayTitle,
+                        subtitle = strings.permOverlaySubtitle,
+                        granted = perms.overlayPermission,
+                        allowLabel = strings.allow,
+                        onEnable = { PermissionsHelper.openOverlaySettings(context) }
+                    )
+                    PermissionRow(
+                        icon = Icons.Rounded.Alarm,
+                        title = strings.permExactAlarmTitle,
+                        subtitle = strings.permExactAlarmSubtitle,
+                        granted = perms.exactAlarms,
+                        allowLabel = strings.allow,
+                        onEnable = { PermissionsHelper.openExactAlarmSettings(context) }
+                    )
+                    PermissionRow(
+                        icon = Icons.Rounded.NotificationsActive,
+                        title = strings.permNotificationsTitle,
+                        subtitle = strings.permNotificationsSubtitle,
+                        granted = perms.notifications,
+                        allowLabel = strings.allow,
+                        onEnable = onRequestNotificationPermission
+                    )
+                    PermissionRow(
+                        icon = Icons.Rounded.NotificationsOff,
+                        title = strings.permDndTitle,
+                        subtitle = strings.permDndSubtitle,
+                        granted = perms.dndAccess,
+                        allowLabel = strings.allow,
+                        onEnable = { PermissionsHelper.openDndAccessSettings(context) }
+                    )
+                    PermissionRow(
+                        icon = Icons.Rounded.BatteryChargingFull,
+                        title = strings.permBatteryTitle,
+                        subtitle = if (PermissionsHelper.isHuaweiOrHonorDevice()) {
+                            strings.permBatteryHuaweiSubtitle
+                        } else {
+                            strings.permBatteryDefaultSubtitle
+                        },
+                        granted = perms.batteryOptimizationIgnored,
+                        allowLabel = strings.allow,
+                        onEnable = {
+                            if (PermissionsHelper.isHuaweiOrHonorDevice()) {
+                                PermissionsHelper.openHuaweiAppLaunchSettings(context)
+                            } else {
+                                PermissionsHelper.openBatteryOptimizationSettings(context)
+                            }
+                        }
+                    )
+                }
+            }
+
+            // App Updates (User-Initiated GitHub Releases Check)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SystemUpdate,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.updatesSectionTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = strings.updatesSectionSubtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${strings.currentVersionLabel} v${viewModel.currentAppVersion}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+
+                        Button(
+                            onClick = { viewModel.checkForUpdates() },
+                            enabled = updateState !is UpdateUiState.Checking &&
+                                updateState !is UpdateUiState.Downloading,
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        ) {
+                            if (updateState is UpdateUiState.Checking) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(strings.checkingUpdates)
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.CloudDownload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(strings.checkForUpdates)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Offline Privacy Card
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.VerifiedUser,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            text = strings.offlinePrivacyTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Text(
+                            text = strings.offlinePrivacyDesc,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+    }
+
+    UpdateStatusDialog(
+        state = updateState,
+        onDownloadAndInstall = { release -> viewModel.downloadAndInstallUpdate(release) },
+        onInstallNow = { viewModel.triggerPendingInstall() },
+        onDismiss = { viewModel.dismissUpdateDialog() }
+    )
+}
+
+@Composable
+private fun UpdateStatusDialog(
+    state: UpdateUiState,
+    onDownloadAndInstall: (com.focus.app.util.ReleaseInfo) -> Unit,
+    onInstallNow: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val strings = LocalStrings.current
+
+    when (state) {
+        is UpdateUiState.Available -> {
+            val sizeMb = if (state.release.apkSizeBytes > 0L) {
+                String.format(Locale.US, "%.1f MB", state.release.apkSizeBytes / (1024f * 1024f))
+            } else {
+                ""
+            }
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                containerColor = MaterialTheme.colorScheme.surface,
+                title = { Text("${strings.updateAvailableTitle} (${state.release.tagName})") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = if (sizeMb.isNotBlank()) {
+                                "v${state.currentVersion} -> ${state.release.tagName} ($sizeMb)"
+                            } else {
+                                "v${state.currentVersion} -> ${state.release.tagName}"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        if (state.release.releaseNotes.isNotBlank()) {
+                            Text(
+                                text = state.release.releaseNotes,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = { onDownloadAndInstall(state.release) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    ) {
+                        Text(strings.downloadAndInstall)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = onDismiss) {
+                        Text(strings.later)
+                    }
+                }
+            )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        is UpdateUiState.Downloading -> {
+            AlertDialog(
+                onDismissRequest = {},
+                containerColor = MaterialTheme.colorScheme.surface,
+                title = { Text(strings.downloadingUpdate) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        LinearProgressIndicator(
+                            progress = { state.progressPercent / 100f },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = "${state.progressPercent}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                },
+                confirmButton = {}
+            )
         }
+
+        is UpdateUiState.ReadyToInstall -> {
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                containerColor = MaterialTheme.colorScheme.surface,
+                title = { Text(strings.readyToInstallTitle) },
+                text = { Text("${state.release.tagName} (${state.apkFile.name})") },
+                confirmButton = {
+                    Button(onClick = onInstallNow) {
+                        Text(strings.installNow)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = onDismiss) {
+                        Text(strings.later)
+                    }
+                }
+            )
+        }
+
+        is UpdateUiState.UpToDate -> {
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                containerColor = MaterialTheme.colorScheme.surface,
+                title = { Text(strings.upToDateTitle) },
+                text = { Text("${strings.upToDateDesc} (v${state.currentVersion})") },
+                confirmButton = {
+                    TextButton(onClick = onDismiss) {
+                        Text(strings.done)
+                    }
+                }
+            )
+        }
+
+        is UpdateUiState.Error -> {
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                containerColor = MaterialTheme.colorScheme.surface,
+                title = { Text(strings.updateErrorTitle) },
+                text = { Text(state.message) },
+                confirmButton = {
+                    TextButton(onClick = onDismiss) {
+                        Text(strings.done)
+                    }
+                }
+            )
+        }
+
+        UpdateUiState.Idle, UpdateUiState.Checking -> Unit
     }
 }
 

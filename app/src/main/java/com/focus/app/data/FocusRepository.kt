@@ -204,6 +204,7 @@ class FocusRepository(context: Context) {
             .putBoolean(KEY_DARK_THEME, next.darkTheme)
             .putBoolean(KEY_IS_PERSIAN, next.isPersian)
             .putInt(KEY_DEFAULT_DURATION, next.defaultDurationMinutes)
+            .putInt(KEY_DAILY_GOAL, next.dailyGoalMinutes)
             .putString(KEY_DEFAULT_LABEL, next.defaultLabel)
             .putBoolean(KEY_DEFAULT_SOUND, next.defaultSoundEnabled)
             .putBoolean(KEY_DEFAULT_VIBRATE, next.defaultVibrateEnabled)
@@ -219,6 +220,7 @@ class FocusRepository(context: Context) {
             darkTheme = prefs.getBoolean(KEY_DARK_THEME, true),
             isPersian = isPersian,
             defaultDurationMinutes = prefs.getInt(KEY_DEFAULT_DURATION, 25),
+            dailyGoalMinutes = prefs.getInt(KEY_DAILY_GOAL, 120),
             defaultLabel = prefs.getString(KEY_DEFAULT_LABEL, fallbackLabel) ?: fallbackLabel,
             defaultSoundEnabled = prefs.getBoolean(KEY_DEFAULT_SOUND, true),
             defaultVibrateEnabled = prefs.getBoolean(KEY_DEFAULT_VIBRATE, true),
@@ -340,6 +342,7 @@ class FocusRepository(context: Context) {
         private const val KEY_DARK_THEME = "pref_dark_theme"
         private const val KEY_IS_PERSIAN = "pref_is_persian"
         private const val KEY_DEFAULT_DURATION = "pref_default_duration"
+        private const val KEY_DAILY_GOAL = "pref_daily_goal"
         private const val KEY_DEFAULT_LABEL = "pref_default_label"
         private const val KEY_DEFAULT_SOUND = "pref_default_sound"
         private const val KEY_DEFAULT_VIBRATE = "pref_default_vibrate"
