@@ -36,21 +36,20 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsOff
-import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -97,7 +96,6 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.focus.app.data.SessionStatus
 import com.focus.app.ui.FocusViewModel
-import com.focus.app.ui.components.AnimatedHeartBadge
 import com.focus.app.ui.theme.LocalStrings
 import com.focus.app.util.ShareCardGenerator
 import com.focus.app.util.TimeFormatters
@@ -159,15 +157,16 @@ fun TimerScreen(
     }
 
     val labelPresets = listOf(
-        LabelPreset(strings.presetDeepFocus, Icons.Rounded.SelfImprovement),
-        LabelPreset(strings.presetStudy, Icons.Rounded.School),
-        LabelPreset(strings.presetReading, Icons.AutoMirrored.Rounded.MenuBook),
-        LabelPreset(strings.presetWork, Icons.Rounded.Work)
+        LabelPreset(strings.presetStudy, Icons.AutoMirrored.Rounded.MenuBook),
+        LabelPreset(strings.presetPracticeTests, Icons.Rounded.FactCheck),
+        LabelPreset(strings.presetReview, Icons.Rounded.Replay),
+        LabelPreset(strings.presetNotes, Icons.Rounded.EditNote),
+        LabelPreset(strings.presetMockExam, Icons.Rounded.Timer)
     )
 
     LaunchedEffect(strings.isPersian) {
         if (!isCustomLabel && labelPresets.none { it.title == selectedLabel }) {
-            selectedLabel = strings.presetDeepFocus
+            selectedLabel = strings.presetStudy
         }
     }
 
@@ -248,77 +247,37 @@ fun TimerScreen(
                         }
                     }
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    // Clean Language Switch Pill (FA / EN)
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { viewModel.setPersianLanguage(!prefs.isPersian) },
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
-                        Surface(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable { viewModel.setPersianLanguage(!prefs.isPersian) },
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Language,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Text(
-                                    text = if (prefs.isPersian) "FA" else "EN",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Phone,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Icon(
-                                    imageVector = Icons.Rounded.Sms,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                if (!isCompactWidth) {
-                                    Text(
-                                        text = strings.phoneAndSmsAllowed,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
+                            Icon(
+                                imageVector = Icons.Rounded.Language,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = if (prefs.isPersian) "فارسی" else "EN",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
                 }
-
-                // Dedication Animated Heart Pill
-                AnimatedHeartBadge()
 
                 // Compact Daily Goal Progress Strip (tappable to customize daily goal)
                 val goalProgress = (stats.todayMinutes.toFloat() / prefs.dailyGoalMinutes.toFloat())
@@ -1076,59 +1035,46 @@ fun TimerScreen(
                     }
                 }
 
-                // Primary Start Focus CTA + Lock Guarantee Note
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                // Primary Start Focus CTA
+                Button(
+                    onClick = {
+                        val labelToUse = if (isCustomLabel) {
+                            customLabel.ifBlank { strings.presetStudy }
+                        } else {
+                            selectedLabel
+                        }
+                        viewModel.startFocusSession(
+                            label = labelToUse,
+                            durationMinutes = selectedMinutes,
+                            soundEnabled = soundEnabled,
+                            vibrateEnabled = vibrateEnabled,
+                            dndEnabled = dndEnabled,
+                            isCycleMode = isCycleMode,
+                            cycleRounds = cycleRounds,
+                            breakMinutes = breakMinutes
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
                 ) {
-                    Button(
-                        onClick = {
-                            val labelToUse = if (isCustomLabel) {
-                                customLabel.ifBlank { strings.presetDeepFocus }
-                            } else {
-                                selectedLabel
-                            }
-                            viewModel.startFocusSession(
-                                label = labelToUse,
-                                durationMinutes = selectedMinutes,
-                                soundEnabled = soundEnabled,
-                                vibrateEnabled = vibrateEnabled,
-                                dndEnabled = dndEnabled,
-                                isCycleMode = isCycleMode,
-                                cycleRounds = cycleRounds,
-                                breakMinutes = breakMinutes
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                        shape = RoundedCornerShape(20.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = strings.startFocusLock,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
+                    Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = strings.lockRuleHint,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
+                        text = strings.startFocusLock,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

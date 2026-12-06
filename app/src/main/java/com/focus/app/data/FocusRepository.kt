@@ -388,8 +388,8 @@ class FocusRepository(context: Context) {
     }
 
     private fun loadPreferences(): AppPreferences {
-        val isPersian = prefs.getBoolean(KEY_IS_PERSIAN, false)
-        val fallbackLabel = if (isPersian) "تمرکز عمیق" else "Deep Focus"
+        val isPersian = prefs.getBoolean(KEY_IS_PERSIAN, true)
+        val fallbackLabel = if (isPersian) "مطالعه" else "Study"
         return AppPreferences(
             darkTheme = prefs.getBoolean(KEY_DARK_THEME, true),
             isPersian = isPersian,

@@ -92,7 +92,6 @@ import com.focus.app.FocusApplication
 import com.focus.app.data.ActiveSessionState
 import com.focus.app.data.SessionPhase
 import com.focus.app.service.FocusMonitorService
-import com.focus.app.ui.components.AnimatedHeartBadge
 import com.focus.app.ui.theme.FocusTheme
 import com.focus.app.ui.theme.LocalStrings
 import com.focus.app.util.AllowedAppsHelper
@@ -294,8 +293,6 @@ private fun FocusLockScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
-                        AnimatedHeartBadge()
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = activeState.label,

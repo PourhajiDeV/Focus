@@ -43,17 +43,17 @@ object ShareCardGenerator {
         val durationText = TimeFormatters.formatActualDuration(session.actualDurationSeconds, isPersian)
         val plainText = if (isPersian) {
             buildString {
-                append("گزارش تمرکز (Focus - اختصاصی هانیه)\n")
-                append("عنوان: ${session.label}\n")
+                append("گزارش مطالعه (Focus)\n")
+                append("فعالیت: ${session.label}\n")
                 append("وضعیت: $statusText\n")
                 append("مدت: $durationText\n")
                 append("مجموع امروز: ${TimeFormatters.formatMinutesSummary(stats.todayMinutes, true)}\n")
-                append("توالی روزانه: ${stats.currentStreakDays} روز")
+                append("پیوستگی: ${stats.currentStreakDays} روز")
             }
         } else {
             buildString {
-                append("Focus Update (Exclusive for Hanieh)\n")
-                append("Task: ${session.label}\n")
+                append("Study Update (Focus)\n")
+                append("Activity: ${session.label}\n")
                 append("Status: $statusText\n")
                 append("Duration: $durationText\n")
                 append("Today Total: ${TimeFormatters.formatMinutesSummary(stats.todayMinutes, false)}\n")
@@ -89,15 +89,15 @@ object ShareCardGenerator {
         val todayText = TimeFormatters.formatMinutesSummary(stats.todayMinutes, isPersian)
         val plainText = if (isPersian) {
             buildString {
-                append("خلاصه تمرکز روزانه (Focus - اختصاصی هانیه)\n")
+                append("خلاصه مطالعه امروز (Focus)\n")
                 append("امروز: $todayText\n")
-                append("کل تمرکز: ${TimeFormatters.formatMinutesSummary(stats.totalFocusMinutes, true)}\n")
-                append("جلسات تکمیل‌شده: ${stats.completedCount}\n")
-                append("توالی: ${stats.currentStreakDays} روز")
+                append("کل مطالعه: ${TimeFormatters.formatMinutesSummary(stats.totalFocusMinutes, true)}\n")
+                append("جلسات کامل‌شده: ${stats.completedCount}\n")
+                append("پیوستگی: ${stats.currentStreakDays} روز")
             }
         } else {
             buildString {
-                append("Focus Summary (Exclusive for Hanieh)\n")
+                append("Study Summary (Focus)\n")
                 append("Today: $todayText\n")
                 append("Total Focus: ${TimeFormatters.formatMinutesSummary(stats.totalFocusMinutes, false)}\n")
                 append("Completed Sessions: ${stats.completedCount}\n")
@@ -107,8 +107,8 @@ object ShareCardGenerator {
 
         val bitmap = renderCardBitmap(
             context = context,
-            headline = if (isPersian) "خلاصه تمرکز روزانه" else "DAILY FOCUS SUMMARY",
-            title = if (isPersian) "ادامه بده هانیه" else "Stay Intentional",
+            headline = if (isPersian) "خلاصه مطالعه امروز" else "DAILY STUDY SUMMARY",
+            title = if (isPersian) "ادامه بده، عالی بود" else "Stay Consistent",
             bigMetric = todayText,
             subMetric = if (isPersian) {
                 "تمرکز امروز  |  ${TimeFormatters.formatDateOnly(System.currentTimeMillis(), true)}"
@@ -132,14 +132,14 @@ object ShareCardGenerator {
         val weeklyText = TimeFormatters.formatMinutesSummary(stats.weeklyMinutesTotal, isPersian)
         val plainText = if (isPersian) {
             buildString {
-                append("گزارش هفتگی تمرکز (Focus - اختصاصی هانیه)\n")
+                append("گزارش هفتگی مطالعه (Focus)\n")
                 append("مجموع ۷ روز اخیر: $weeklyText\n")
-                append("تکمیل‌شده: ${stats.completedCount}\n")
-                append("توالی: ${stats.currentStreakDays} روز")
+                append("کامل‌شده: ${stats.completedCount}\n")
+                append("پیوستگی: ${stats.currentStreakDays} روز")
             }
         } else {
             buildString {
-                append("Weekly Focus Report (Exclusive for Hanieh)\n")
+                append("Weekly Study Report (Focus)\n")
                 append("Last 7 Days: $weeklyText\n")
                 append("Completed: ${stats.completedCount}\n")
                 append("Streak: ${stats.currentStreakDays} day(s)")
@@ -289,17 +289,14 @@ object ShareCardGenerator {
         }
         canvas.drawText("FOCUS", iconCx + 66f, 218f, brandPaint)
 
-        // Dedication vector heart + label at top-right
-        val heartCx = innerRight - 20f
-        drawVectorHeart(canvas, heartCx, 204f, 17f, Color.parseColor("#FB7185"))
-        val dedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#A5F3FC")
-            textSize = 27f
+        val tagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#8FBEC2")
+            textSize = 26f
             textAlign = Paint.Align.RIGHT
             typeface = boldTypeface
         }
-        val dedicationText = if (isPersian) "اختصاصی هانیه" else "For Hanieh"
-        canvas.drawText(dedicationText, heartCx - 34f, 213f, dedPaint)
+        val tagText = if (isPersian) "تمرکز کنکور" else "Study Mode"
+        canvas.drawText(tagText, innerRight, 213f, tagPaint)
 
         // Dynamic Status Pill (auto-sized to text so text NEVER overflows!)
         val accentHex = if (isCompleted) "#14E0D4" else "#F59E0B"
@@ -642,15 +639,13 @@ object ShareCardGenerator {
             letterSpacing = 0.16f
         })
 
-        val heartCx = innerRight - 20f
-        drawVectorHeart(canvas, heartCx, 204f, 17f, Color.parseColor("#FB7185"))
         canvas.drawText(
-            if (isPersian) "اختصاصی هانیه" else "For Hanieh",
-            heartCx - 34f,
+            if (isPersian) "تمرکز کنکور" else "Study Mode",
+            innerRight,
             213f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#A5F3FC")
-                textSize = 27f
+                color = Color.parseColor("#8FBEC2")
+                textSize = 26f
                 textAlign = Paint.Align.RIGHT
                 typeface = boldTypeface
             }

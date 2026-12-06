@@ -388,13 +388,13 @@ class FocusMonitorService : Service() {
 
         val contentText = if (state.phase == SessionPhase.BREAK) {
             if (isPersian) {
-                "زمان استراحت است. گوشی موقتاً باز است."
+                "وقت استراحته، گوشی موقتاً آزاده."
             } else {
                 "Break time. Apps temporarily unlocked."
             }
         } else {
             if (isPersian) {
-                "قفل تمرکز فعال است. تلفن و پیامک باز هستند."
+                "گوشی قفله؛ فقط تماس و پیامک بازه."
             } else {
                 "Focus Lock active. Phone & SMS allowed."
             }

@@ -127,7 +127,7 @@ private fun buildFocusTypography(isPersian: Boolean): Typography {
 @Composable
 fun FocusTheme(
     darkTheme: Boolean = true,
-    isPersian: Boolean = false,
+    isPersian: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val scheme = if (darkTheme) DarkTurquoiseScheme else LightTurquoiseScheme

@@ -83,10 +83,10 @@ data class FocusStats(
 
 data class AppPreferences(
     val darkTheme: Boolean = true,
-    val isPersian: Boolean = false,
+    val isPersian: Boolean = true,
     val defaultDurationMinutes: Int = 25,
     val dailyGoalMinutes: Int = 120,
-    val defaultLabel: String = "Deep Focus",
+    val defaultLabel: String = "مطالعه",
     val defaultSoundEnabled: Boolean = true,
     val defaultVibrateEnabled: Boolean = true,
     val defaultDndEnabled: Boolean = true,

@@ -90,7 +90,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         cycleRounds: Int = 1,
         breakMinutes: Int = 5
     ) {
-        val fallback = if (preferences.value.isPersian) "جلسه تمرکز" else "Focus Session"
+        val fallback = if (preferences.value.isPersian) "مطالعه" else "Study"
         val cleanLabel = label.trim().ifBlank { fallback }
         val intent = Intent(appContext, FocusMonitorService::class.java).apply {
             action = FocusMonitorService.ACTION_START_SESSION
@@ -151,7 +151,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         repository.updatePreferences {
             it.copy(
                 isPersian = enabled,
-                defaultLabel = if (enabled) "تمرکز عمیق" else "Deep Focus"
+                defaultLabel = if (enabled) "مطالعه" else "Study"
             )
         }
         FocusWidgetProvider.refreshAllWidgets(appContext)

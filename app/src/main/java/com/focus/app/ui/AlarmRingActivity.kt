@@ -64,7 +64,6 @@ import com.focus.app.FocusApplication
 import com.focus.app.alarm.FocusAlarmScheduler
 import com.focus.app.service.AlarmRingService
 import com.focus.app.service.FocusMonitorService
-import com.focus.app.ui.components.AnimatedHeartBadge
 import com.focus.app.ui.theme.FocusTheme
 import com.focus.app.ui.theme.LocalStrings
 import com.focus.app.util.ShareCardGenerator
@@ -242,8 +241,6 @@ private fun AlarmRingScreen(
                     style = MaterialTheme.typography.titleMedium,
                     color = primary
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-                AnimatedHeartBadge()
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     text = label,

@@ -84,14 +84,14 @@ class AlarmRingService : Service() {
 
         val isPersian = (application as FocusApplication).repository.preferences.value.isPersian
         val notifTitle = if (mode == MODE_COMPLETION) {
-            if (isPersian) "تمرکز کامل شد" else "Focus Completed"
+            if (isPersian) "خسته نباشی، تموم شد!" else "Focus Completed"
         } else {
-            if (isPersian) "آلارم تمرکز" else "Focus Alarm"
+            if (isPersian) "وقت مطالعه رسید" else "Focus Alarm"
         }
         val notifBody = if (mode == MODE_COMPLETION) {
-            if (isPersian) "$label ($durationMinutes دقیقه) به پایان رسید" else "$label ($durationMinutes min) finished"
+            if (isPersian) "$label ($durationMinutes دقیقه) تو گزارش ثبت شد" else "$label ($durationMinutes min) finished"
         } else {
-            if (isPersian) "$label - آماده شروع $durationMinutes دقیقه تمرکز" else "$label - $durationMinutes min ready to start"
+            if (isPersian) "$label - $durationMinutes دقیقه آماده شروع" else "$label - $durationMinutes min ready to start"
         }
         val dismissLabel = if (isPersian) "بستن" else "Dismiss"
 
