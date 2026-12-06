@@ -125,7 +125,7 @@ class FocusLockActivity : ComponentActivity() {
             }
 
             FocusTheme(
-                darkTheme = prefs.darkTheme,
+                themeMode = prefs.themeMode,
                 isPersian = prefs.isPersian
             ) {
                 FocusLockScreen(

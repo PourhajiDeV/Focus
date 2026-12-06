@@ -9,6 +9,7 @@ import com.focus.app.FocusApplication
 import com.focus.app.alarm.FocusAlarmScheduler
 import com.focus.app.data.ActiveSessionState
 import com.focus.app.data.AppPreferences
+import com.focus.app.data.AppThemeMode
 import com.focus.app.data.DailyFocusPoint
 import com.focus.app.data.FocusAlarm
 import com.focus.app.data.FocusSession
@@ -143,8 +144,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         repository.clearLastCompletedBanner()
     }
 
-    fun setDarkTheme(enabled: Boolean) {
-        repository.updatePreferences { it.copy(darkTheme = enabled) }
+    fun setThemeMode(mode: AppThemeMode) {
+        repository.updatePreferences { it.copy(themeMode = mode) }
     }
 
     fun setPersianLanguage(enabled: Boolean) {

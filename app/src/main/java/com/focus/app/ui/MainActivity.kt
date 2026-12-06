@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
             }
 
             FocusTheme(
-                darkTheme = prefs.darkTheme,
+                themeMode = prefs.themeMode,
                 isPersian = prefs.isPersian
             ) {
                 MainShell(

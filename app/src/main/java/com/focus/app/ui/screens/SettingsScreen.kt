@@ -2,7 +2,9 @@ package com.focus.app.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -29,14 +32,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.OpenInNew
@@ -75,10 +77,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.focus.app.data.AppThemeMode
 import com.focus.app.ui.FocusViewModel
 import com.focus.app.ui.UpdateUiState
 import com.focus.app.ui.components.AnimatedHeartBadge
+import com.focus.app.ui.theme.AllDayThemeSpecs
+import com.focus.app.ui.theme.LocalResolvedThemeSpec
 import com.focus.app.ui.theme.LocalStrings
+import com.focus.app.ui.theme.ThemeSpec
 import com.focus.app.util.PermissionsHelper
 import java.util.Locale
 
@@ -136,13 +142,6 @@ fun SettingsScreen(
                         onCheckedChange = { viewModel.setPersianLanguage(it) }
                     )
                     SettingsSwitchRow(
-                        icon = if (prefs.darkTheme) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
-                        title = strings.darkThemeTitle,
-                        subtitle = strings.darkThemeSubtitle,
-                        checked = prefs.darkTheme,
-                        onCheckedChange = { viewModel.setDarkTheme(it) }
-                    )
-                    SettingsSwitchRow(
                         icon = Icons.Rounded.Alarm,
                         title = strings.defaultSoundTitle,
                         subtitle = strings.defaultSoundSubtitle,
@@ -165,6 +164,12 @@ fun SettingsScreen(
                     )
                 }
             }
+
+            // Dynamic Time-of-Day Theme Card (Auto + 9 Selectable Themes)
+            ThemeGalleryCard(
+                selectedMode = prefs.themeMode,
+                onSelectMode = { mode -> viewModel.setThemeMode(mode) }
+            )
 
             // Optional Extra Allowed Apps Card
             Card(
@@ -491,6 +496,169 @@ fun SettingsScreen(
             onReset = { viewModel.resetExtraAllowedPackages() },
             onDismiss = { showAllowedAppsDialog = false }
         )
+    }
+}
+
+@Composable
+private fun ThemeGalleryCard(
+    selectedMode: AppThemeMode,
+    onSelectMode: (AppThemeMode) -> Unit
+) {
+    val strings = LocalStrings.current
+    val resolvedSpec = LocalResolvedThemeSpec.current
+    val isAuto = selectedMode == AppThemeMode.AUTO
+    val activeName = if (strings.isPersian) resolvedSpec.faName else resolvedSpec.enName
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = strings.themeSectionTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    val modeTag = if (isAuto) strings.themeAutoBadge else strings.themeFixedBadge
+                    Text(
+                        text = "$modeTag • $activeName",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            SettingsSwitchRow(
+                icon = Icons.Rounded.BrightnessAuto,
+                title = strings.themeAutoTitle,
+                subtitle = strings.themeAutoSubtitle,
+                checked = isAuto,
+                onCheckedChange = { autoOn ->
+                    if (autoOn) {
+                        onSelectMode(AppThemeMode.AUTO)
+                    } else {
+                        onSelectMode(resolvedSpec.mode)
+                    }
+                }
+            )
+
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(AllDayThemeSpecs, key = { it.mode.id }) { spec ->
+                    val isPinnedSelected = selectedMode == spec.mode
+                    val isCurrentlyActive = resolvedSpec.mode == spec.mode
+                    ThemePreviewTile(
+                        spec = spec,
+                        isSelected = isPinnedSelected,
+                        isCurrentlyActive = isCurrentlyActive,
+                        isPersian = strings.isPersian,
+                        onClick = { onSelectMode(spec.mode) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemePreviewTile(
+    spec: ThemeSpec,
+    isSelected: Boolean,
+    isCurrentlyActive: Boolean,
+    isPersian: Boolean,
+    onClick: () -> Unit
+) {
+    val borderColor = when {
+        isSelected -> MaterialTheme.colorScheme.primary
+        isCurrentlyActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+        else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+    }
+
+    Surface(
+        modifier = Modifier
+            .width(106.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = spec.colorScheme.surface,
+        border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor)
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = spec.icon,
+                    contentDescription = null,
+                    tint = spec.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(spec.colorScheme.background)
+                            .border(0.5.dp, spec.colorScheme.outline, CircleShape)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(spec.colorScheme.primary)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(spec.colorScheme.secondary)
+                    )
+                }
+            }
+
+            Text(
+                text = if (isPersian) spec.faName else spec.enName,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = spec.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Text(
+                text = spec.timeRange,
+                style = MaterialTheme.typography.labelMedium,
+                color = spec.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }
 

@@ -304,7 +304,7 @@ class FocusRepository(context: Context) {
     fun updatePreferences(transform: (AppPreferences) -> AppPreferences) {
         val next = transform(_preferences.value)
         prefs.edit()
-            .putBoolean(KEY_DARK_THEME, next.darkTheme)
+            .putString(KEY_THEME_MODE, next.themeMode.id)
             .putBoolean(KEY_IS_PERSIAN, next.isPersian)
             .putInt(KEY_DEFAULT_DURATION, next.defaultDurationMinutes)
             .putInt(KEY_DAILY_GOAL, next.dailyGoalMinutes)
@@ -390,8 +390,14 @@ class FocusRepository(context: Context) {
     private fun loadPreferences(): AppPreferences {
         val isPersian = prefs.getBoolean(KEY_IS_PERSIAN, true)
         val fallbackLabel = if (isPersian) "مطالعه" else "Study"
+        val savedModeStr = prefs.getString(KEY_THEME_MODE, null)
+        val themeMode = if (savedModeStr != null) {
+            AppThemeMode.fromId(savedModeStr)
+        } else {
+            AppThemeMode.AUTO
+        }
         return AppPreferences(
-            darkTheme = prefs.getBoolean(KEY_DARK_THEME, true),
+            themeMode = themeMode,
             isPersian = isPersian,
             defaultDurationMinutes = prefs.getInt(KEY_DEFAULT_DURATION, 25),
             dailyGoalMinutes = prefs.getInt(KEY_DAILY_GOAL, 120),
@@ -545,7 +551,7 @@ class FocusRepository(context: Context) {
         private const val KEY_DND_MODIFIED = "dnd_modified"
         private const val KEY_PREV_DND_FILTER = "prev_dnd_filter"
 
-        private const val KEY_DARK_THEME = "pref_dark_theme"
+        private const val KEY_THEME_MODE = "pref_theme_mode"
         private const val KEY_IS_PERSIAN = "pref_is_persian"
         private const val KEY_DEFAULT_DURATION = "pref_default_duration"
         private const val KEY_DAILY_GOAL = "pref_daily_goal"

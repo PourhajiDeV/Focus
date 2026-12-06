@@ -10,6 +10,25 @@ enum class SessionPhase {
     BREAK
 }
 
+enum class AppThemeMode(val id: String) {
+    AUTO("auto"),
+    DAWN("dawn"),           // سپیده دم (04:00 - 05:59)
+    SUNRISE("sunrise"),     // طلوع (06:00 - 07:59)
+    MORNING("morning"),     // صبح (08:00 - 11:59)
+    NOON("noon"),           // ظهر (12:00 - 14:59)
+    AFTERNOON("afternoon"), // عصر (15:00 - 17:29)
+    SUNSET("sunset"),       // غروب (17:30 - 18:59)
+    TWILIGHT("twilight"),   // گرگ و میش (19:00 - 20:29)
+    NIGHT("night"),         // شب (20:30 - 23:59)
+    MIDNIGHT("midnight");   // نیمه‌شب (00:00 - 03:59)
+
+    companion object {
+        fun fromId(id: String?): AppThemeMode {
+            return entries.firstOrNull { it.id == id } ?: AUTO
+        }
+    }
+}
+
 data class FocusSession(
     val id: Long = 0L,
     val label: String,
@@ -82,7 +101,7 @@ data class FocusStats(
 )
 
 data class AppPreferences(
-    val darkTheme: Boolean = true,
+    val themeMode: AppThemeMode = AppThemeMode.AUTO,
     val isPersian: Boolean = true,
     val defaultDurationMinutes: Int = 25,
     val dailyGoalMinutes: Int = 120,

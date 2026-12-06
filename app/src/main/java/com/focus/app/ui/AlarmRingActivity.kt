@@ -95,7 +95,7 @@ class AlarmRingActivity : ComponentActivity() {
             val lastSession by repo.lastCompletedSession.collectAsState()
 
             FocusTheme(
-                darkTheme = prefs.darkTheme,
+                themeMode = prefs.themeMode,
                 isPersian = prefs.isPersian
             ) {
                 AlarmRingScreen(
