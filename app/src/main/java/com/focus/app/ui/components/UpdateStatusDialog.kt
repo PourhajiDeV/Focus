@@ -9,14 +9,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -35,7 +33,6 @@ fun UpdateStatusDialog(
     state: UpdateUiState,
     onDirectUpdate: (ReleaseInfo) -> Unit,
     onBrowserUpdate: (ReleaseInfo) -> Unit,
-    onInstallNow: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val strings = LocalStrings.current
@@ -126,51 +123,25 @@ fun UpdateStatusDialog(
             )
         }
 
-        is UpdateUiState.Downloading -> {
-            AlertDialog(
-                onDismissRequest = {},
-                containerColor = MaterialTheme.colorScheme.surface,
-                title = {
-                    Text(strings.downloadingUpdate)
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        LinearProgressIndicator(
-                            progress = { state.progressPercent / 100f },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text(
-                            text = "${state.progressPercent}%",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
-                confirmButton = {}
-            )
-        }
-
-        is UpdateUiState.ReadyToInstall -> {
+        is UpdateUiState.DownloadStarted -> {
             AlertDialog(
                 onDismissRequest = onDismiss,
                 containerColor = MaterialTheme.colorScheme.surface,
-                title = { Text(strings.readyToInstallTitle) },
-                text = { Text("${state.release.tagName} (${state.apkFile.name})") },
-                confirmButton = {
-                    Button(onClick = onInstallNow) {
-                        Icon(
-                            imageVector = Icons.Rounded.CloudDownload,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(strings.installNow)
-                    }
+                title = { Text(strings.downloadingUpdate) },
+                text = {
+                    Text(
+                        text = if (strings.isPersian) {
+                            "فایل Focus-${state.release.tagName}.apk تو پوشه Downloads ذخیره می‌شه. بعد از تموم شدن دانلود، از نوار اعلان روش بزن تا نصب بشه."
+                        } else {
+                            "Focus-${state.release.tagName}.apk is downloading to your Downloads folder. Tap the system download notification when finished to install."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 },
-                dismissButton = {
+                confirmButton = {
                     TextButton(onClick = onDismiss) {
-                        Text(strings.later)
+                        Text(strings.done)
                     }
                 }
             )

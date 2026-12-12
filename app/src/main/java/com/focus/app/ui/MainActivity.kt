@@ -193,7 +193,6 @@ private fun MainShell(
         state = updateState,
         onDirectUpdate = { release -> viewModel.downloadAndInstallDirect(release) },
         onBrowserUpdate = { release -> viewModel.openReleaseDownload(release) },
-        onInstallNow = { viewModel.triggerPendingInstall() },
         onDismiss = { viewModel.dismissUpdateDialog() }
     )
 }
