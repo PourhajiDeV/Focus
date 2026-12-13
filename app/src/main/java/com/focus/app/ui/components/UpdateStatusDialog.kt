@@ -2,6 +2,7 @@ package com.focus.app.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -9,18 +10,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.focus.app.ui.UpdateUiState
@@ -32,6 +38,8 @@ import java.util.Locale
 fun UpdateStatusDialog(
     state: UpdateUiState,
     onDirectUpdate: (ReleaseInfo) -> Unit,
+    onCancelDownload: () -> Unit,
+    onOpenDownloadedFolder: () -> Unit,
     onBrowserUpdate: (ReleaseInfo) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -123,23 +131,111 @@ fun UpdateStatusDialog(
             )
         }
 
-        is UpdateUiState.DownloadStarted -> {
+        is UpdateUiState.Downloading -> {
+            val downloadedMb = String.format(Locale.US, "%.2f", state.downloadedBytes / (1024f * 1024f))
+            val totalMb = if (state.totalBytes > 0L) {
+                String.format(Locale.US, "%.2f MB", state.totalBytes / (1024f * 1024f))
+            } else {
+                ""
+            }
+            AlertDialog(
+                onDismissRequest = {},
+                containerColor = MaterialTheme.colorScheme.surface,
+                title = { Text("${strings.downloadingUpdate} (${state.release.tagName})") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (state.totalBytes > 0L) {
+                            LinearProgressIndicator(
+                                progress = { (state.percent / 100f).coerceIn(0f, 1f) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(8.dp)),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "$downloadedMb / $totalMb",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${state.percent}%",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        } else {
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(8.dp)),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                            Text(
+                                text = "$downloadedMb MB",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(onClick = onCancelDownload) {
+                        Text(strings.cancel)
+                    }
+                }
+            )
+        }
+
+        is UpdateUiState.DownloadCompleted -> {
             AlertDialog(
                 onDismissRequest = onDismiss,
                 containerColor = MaterialTheme.colorScheme.surface,
-                title = { Text(strings.downloadingUpdate) },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(32.dp)
+                    )
+                },
+                title = { Text(strings.readyToInstallTitle) },
                 text = {
                     Text(
                         text = if (strings.isPersian) {
-                            "فایل Focus-${state.release.tagName}.apk تو پوشه Downloads ذخیره می‌شه. بعد از تموم شدن دانلود، از نوار اعلان روش بزن تا نصب بشه."
+                            "فایل ${state.fileName} کامل داخل برنامه دانلود و تو پوشه Downloads گوشی ذخیره شد.\nدکمه پایین رو بزن تا پوشه دانلودها باز بشه و نصبش کنی."
                         } else {
-                            "Focus-${state.release.tagName}.apk is downloading to your Downloads folder. Tap the system download notification when finished to install."
+                            "${state.fileName} was downloaded in-app and saved to your Downloads folder.\nTap below to open Downloads and install it."
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 },
                 confirmButton = {
+                    Button(
+                        onClick = onOpenDownloadedFolder,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FolderOpen,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(strings.installNow)
+                    }
+                },
+                dismissButton = {
                     TextButton(onClick = onDismiss) {
                         Text(strings.done)
                     }

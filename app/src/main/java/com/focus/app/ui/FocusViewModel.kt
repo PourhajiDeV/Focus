@@ -22,6 +22,8 @@ import com.focus.app.util.PermissionsHelper
 import com.focus.app.util.ReleaseInfo
 import com.focus.app.util.UpdateCheckResult
 import com.focus.app.widget.FocusWidgetProvider
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,7 +37,16 @@ sealed class UpdateUiState {
     data object Idle : UpdateUiState()
     data object Checking : UpdateUiState()
     data class Available(val currentVersion: String, val release: ReleaseInfo) : UpdateUiState()
-    data class DownloadStarted(val release: ReleaseInfo) : UpdateUiState()
+    data class Downloading(
+        val release: ReleaseInfo,
+        val percent: Int,
+        val downloadedBytes: Long,
+        val totalBytes: Long
+    ) : UpdateUiState()
+    data class DownloadCompleted(
+        val release: ReleaseInfo,
+        val fileName: String
+    ) : UpdateUiState()
     data class UpToDate(val currentVersion: String) : UpdateUiState()
     data class Error(val message: String) : UpdateUiState()
 }
@@ -76,8 +87,12 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     private val _updateState = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
     val updateState: StateFlow<UpdateUiState> = _updateState.asStateFlow()
 
+    private val _showHeartRain = MutableStateFlow(false)
+    val showHeartRain: StateFlow<Boolean> = _showHeartRain.asStateFlow()
+
     val currentAppVersion: String = AppUpdateManager.getCurrentVersionName(appContext)
     private var launchUpdateCheckDone = false
+    private var downloadJob: Job? = null
 
     fun refreshPermissions() {
         _permissionStatus.value = PermissionsHelper.getStatus(appContext)
@@ -210,8 +225,13 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
         if (valid) {
             repository.updatePreferences { it.copy(specialEditionUnlocked = true) }
+            _showHeartRain.value = true
         }
         return valid
+    }
+
+    fun dismissHeartRain() {
+        _showHeartRain.value = false
     }
 
     fun hideSpecialEdition() {
@@ -285,12 +305,49 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun downloadAndInstallDirect(release: ReleaseInfo) {
-        val started = AppUpdateManager.enqueueDirectSystemDownload(appContext, release)
-        if (started) {
-            _updateState.value = UpdateUiState.DownloadStarted(release)
-        } else {
-            _updateState.value = UpdateUiState.Error("Unable to start download")
+        downloadJob?.cancel()
+        _updateState.value = UpdateUiState.Downloading(
+            release = release,
+            percent = 0,
+            downloadedBytes = 0L,
+            totalBytes = release.apkSizeBytes
+        )
+        downloadJob = viewModelScope.launch {
+            val result = AppUpdateManager.downloadApkInApp(
+                context = appContext,
+                release = release
+            ) { downloaded, total, percent ->
+                _updateState.value = UpdateUiState.Downloading(
+                    release = release,
+                    percent = percent,
+                    downloadedBytes = downloaded,
+                    totalBytes = total
+                )
+            }
+            result.onSuccess { downloaded ->
+                _updateState.value = UpdateUiState.DownloadCompleted(
+                    release = release,
+                    fileName = downloaded.fileName
+                )
+            }.onFailure { err ->
+                if (err is CancellationException) {
+                    _updateState.value = UpdateUiState.Idle
+                } else {
+                    _updateState.value = UpdateUiState.Error(err.message ?: "Download failed")
+                }
+            }
         }
+    }
+
+    fun cancelDownload() {
+        downloadJob?.cancel()
+        downloadJob = null
+        _updateState.value = UpdateUiState.Idle
+    }
+
+    fun openDownloadedApkFolder() {
+        AppUpdateManager.openSystemDownloads(appContext)
+        _updateState.value = UpdateUiState.Idle
     }
 
     fun openReleaseDownload(release: ReleaseInfo) {
@@ -299,6 +356,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun dismissUpdateDialog() {
+        if (_updateState.value is UpdateUiState.Downloading) return
         _updateState.value = UpdateUiState.Idle
     }
 }

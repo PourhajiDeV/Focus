@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
+import com.focus.app.ui.components.HeartRainOverlay
 import com.focus.app.ui.components.UpdateStatusDialog
 import com.focus.app.ui.screens.AlarmsScreen
 import com.focus.app.ui.screens.HistoryScreen
@@ -132,8 +133,10 @@ private fun MainShell(
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val updateState by viewModel.updateState.collectAsState()
+    val showHeartRain by viewModel.showHeartRain.collectAsState()
 
-    Scaffold(
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             NavigationBar(
@@ -189,9 +192,18 @@ private fun MainShell(
         }
     }
 
+    if (showHeartRain) {
+        HeartRainOverlay(
+            onFinished = { viewModel.dismissHeartRain() }
+        )
+    }
+}
+
     UpdateStatusDialog(
         state = updateState,
         onDirectUpdate = { release -> viewModel.downloadAndInstallDirect(release) },
+        onCancelDownload = { viewModel.cancelDownload() },
+        onOpenDownloadedFolder = { viewModel.openDownloadedApkFolder() },
         onBrowserUpdate = { release -> viewModel.openReleaseDownload(release) },
         onDismiss = { viewModel.dismissUpdateDialog() }
     )

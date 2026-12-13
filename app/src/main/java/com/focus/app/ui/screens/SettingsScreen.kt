@@ -92,6 +92,7 @@ import com.focus.app.data.AppThemeMode
 import com.focus.app.ui.FocusViewModel
 import com.focus.app.ui.UpdateUiState
 import com.focus.app.ui.components.AnimatedHeartBadge
+import com.focus.app.ui.components.GlitchSecretUnlockOverlay
 import com.focus.app.ui.theme.AllDayThemeSpecs
 import com.focus.app.ui.theme.LocalResolvedThemeSpec
 import com.focus.app.ui.theme.LocalStrings
@@ -696,8 +697,6 @@ private fun AboutCreatorCard(
     val strings = LocalStrings.current
     var versionTapCount by remember { mutableIntStateOf(0) }
     var showSecretDialog by remember { mutableStateOf(false) }
-    var secretInput by remember { mutableStateOf("") }
-    var secretError by remember { mutableStateOf(false) }
 
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
@@ -866,8 +865,6 @@ private fun AboutCreatorCard(
                             if (specialUnlocked) {
                                 onHideSpecial()
                             } else {
-                                secretInput = ""
-                                secretError = false
                                 showSecretDialog = true
                             }
                         }
@@ -878,51 +875,15 @@ private fun AboutCreatorCard(
     }
 
     if (showSecretDialog) {
-        AlertDialog(
-            onDismissRequest = { showSecretDialog = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text(strings.secretUnlockTitle) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = secretInput,
-                        onValueChange = {
-                            secretInput = it
-                            secretError = false
-                        },
-                        placeholder = { Text(strings.secretUnlockHint) },
-                        isError = secretError,
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (secretError) {
-                        Text(
-                            text = strings.secretUnlockError,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
+        GlitchSecretUnlockOverlay(
+            onTryUnlock = { code ->
+                val ok = onTryUnlock(code)
+                if (ok) {
+                    showSecretDialog = false
                 }
+                ok
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (onTryUnlock(secretInput)) {
-                            showSecretDialog = false
-                        } else {
-                            secretError = true
-                        }
-                    }
-                ) {
-                    Text(strings.secretUnlockConfirm)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSecretDialog = false }) {
-                    Text(strings.cancel)
-                }
-            }
+            onDismiss = { showSecretDialog = false }
         )
     }
 }
