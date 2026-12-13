@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.QueryStats
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VerifiedUser
@@ -88,7 +89,6 @@ import com.focus.app.ui.theme.LocalResolvedThemeSpec
 import com.focus.app.ui.theme.LocalStrings
 import com.focus.app.ui.theme.ThemeSpec
 import com.focus.app.util.PermissionsHelper
-import java.util.Locale
 
 @Composable
 fun SettingsScreen(
@@ -404,8 +404,16 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.Refresh,
+                        title = strings.autoCheckUpdatesTitle,
+                        subtitle = strings.autoCheckUpdatesSubtitle,
+                        checked = prefs.autoCheckUpdates,
+                        onCheckedChange = { viewModel.setAutoCheckUpdates(it) }
+                    )
+
                     FilledTonalButton(
-                        onClick = { viewModel.checkForUpdates() },
+                        onClick = { viewModel.checkForUpdates(silent = false) },
                         enabled = updateState !is UpdateUiState.Checking,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
@@ -492,12 +500,6 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
     }
-
-    UpdateStatusDialog(
-        state = updateState,
-        onDownloadUpdate = { release -> viewModel.openReleaseDownload(release) },
-        onDismiss = { viewModel.dismissUpdateDialog() }
-    )
 
     if (showAllowedAppsDialog) {
         ExtraAllowedAppsDialog(
@@ -888,96 +890,6 @@ private fun ExtraAllowedAppsDialog(
             }
         }
     )
-}
-
-@Composable
-private fun UpdateStatusDialog(
-    state: UpdateUiState,
-    onDownloadUpdate: (com.focus.app.util.ReleaseInfo) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val strings = LocalStrings.current
-
-    when (state) {
-        is UpdateUiState.Available -> {
-            val sizeMb = if (state.release.apkSizeBytes > 0L) {
-                String.format(Locale.US, "%.1f MB", state.release.apkSizeBytes / (1024f * 1024f))
-            } else {
-                ""
-            }
-            AlertDialog(
-                onDismissRequest = onDismiss,
-                containerColor = MaterialTheme.colorScheme.surface,
-                title = { Text("${strings.updateAvailableTitle} (${state.release.tagName})") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = if (sizeMb.isNotBlank()) {
-                                "v${state.currentVersion} -> ${state.release.tagName} ($sizeMb)"
-                            } else {
-                                "v${state.currentVersion} -> ${state.release.tagName}"
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        if (state.release.releaseNotes.isNotBlank()) {
-                            Text(
-                                text = state.release.releaseNotes,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = { onDownloadUpdate(state.release) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    ) {
-                        Text(strings.downloadAndInstall)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = onDismiss) {
-                        Text(strings.later)
-                    }
-                }
-            )
-        }
-
-        is UpdateUiState.UpToDate -> {
-            AlertDialog(
-                onDismissRequest = onDismiss,
-                containerColor = MaterialTheme.colorScheme.surface,
-                title = { Text(strings.upToDateTitle) },
-                text = { Text("${strings.upToDateDesc} (v${state.currentVersion})") },
-                confirmButton = {
-                    TextButton(onClick = onDismiss) {
-                        Text(strings.done)
-                    }
-                }
-            )
-        }
-
-        is UpdateUiState.Error -> {
-            AlertDialog(
-                onDismissRequest = onDismiss,
-                containerColor = MaterialTheme.colorScheme.surface,
-                title = { Text(strings.updateErrorTitle) },
-                text = { Text(state.message) },
-                confirmButton = {
-                    TextButton(onClick = onDismiss) {
-                        Text(strings.done)
-                    }
-                }
-            )
-        }
-
-        UpdateUiState.Idle, UpdateUiState.Checking -> Unit
-    }
 }
 
 @Composable

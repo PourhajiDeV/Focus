@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
+import com.focus.app.ui.components.UpdateStatusDialog
 import com.focus.app.ui.screens.AlarmsScreen
 import com.focus.app.ui.screens.HistoryScreen
 import com.focus.app.ui.screens.SettingsScreen
@@ -74,6 +75,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
+                viewModel.maybeAutoCheckUpdatesOnLaunch()
             }
 
             LaunchedEffect(activeSession.isActive) {
@@ -129,6 +131,7 @@ private fun MainShell(
     )
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val updateState by viewModel.updateState.collectAsState()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -185,4 +188,12 @@ private fun MainShell(
             }
         }
     }
+
+    UpdateStatusDialog(
+        state = updateState,
+        onDirectUpdate = { release -> viewModel.downloadAndInstallDirect(release) },
+        onBrowserUpdate = { release -> viewModel.openReleaseDownload(release) },
+        onInstallNow = { viewModel.triggerPendingInstall() },
+        onDismiss = { viewModel.dismissUpdateDialog() }
+    )
 }
