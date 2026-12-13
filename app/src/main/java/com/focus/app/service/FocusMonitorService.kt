@@ -152,6 +152,19 @@ class FocusMonitorService : Service() {
                 refreshAllowedPackages()
             }
 
+            ACTION_TOGGLE_DND -> {
+                val active = repository.activeSession.value
+                if (active.isActive) {
+                    val nextDnd = !active.dndEnabled
+                    repository.setActiveDndEnabled(nextDnd)
+                    if (nextDnd) {
+                        enableFocusDnd()
+                    } else {
+                        restoreDndIfNeeded()
+                    }
+                }
+            }
+
             ACTION_CANCEL_SESSION -> {
                 val reason = intent.getStringExtra(EXTRA_CANCEL_REASON) ?: ""
                 repository.finishActiveSession(SessionStatus.CANCELLED, reason)
@@ -333,14 +346,32 @@ class FocusMonitorService : Service() {
         val currentFilter = nm.currentInterruptionFilter
         repository.saveDndSnapshot(currentFilter)
 
-        val policy = NotificationManager.Policy(
-            NotificationManager.Policy.PRIORITY_CATEGORY_CALLS or
-                NotificationManager.Policy.PRIORITY_CATEGORY_MESSAGES or
-                NotificationManager.Policy.PRIORITY_CATEGORY_REPEAT_CALLERS or
-                NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS,
-            NotificationManager.Policy.PRIORITY_SENDERS_ANY,
-            NotificationManager.Policy.PRIORITY_SENDERS_ANY
-        )
+        val allowMedia = repository.preferences.value.allowMediaInDnd
+        val baseCategories = NotificationManager.Policy.PRIORITY_CATEGORY_CALLS or
+            NotificationManager.Policy.PRIORITY_CATEGORY_MESSAGES or
+            NotificationManager.Policy.PRIORITY_CATEGORY_REPEAT_CALLERS or
+            NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS
+
+        val policy = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val categories = if (allowMedia) {
+                baseCategories or NotificationManager.Policy.PRIORITY_CATEGORY_MEDIA
+            } else {
+                baseCategories
+            }
+            NotificationManager.Policy(
+                categories,
+                NotificationManager.Policy.PRIORITY_SENDERS_ANY,
+                NotificationManager.Policy.PRIORITY_SENDERS_ANY,
+                NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK
+            )
+        } else {
+            NotificationManager.Policy(
+                baseCategories,
+                NotificationManager.Policy.PRIORITY_SENDERS_ANY,
+                NotificationManager.Policy.PRIORITY_SENDERS_ANY
+            )
+        }
+
         runCatching {
             nm.notificationPolicy = policy
             nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
@@ -437,6 +468,7 @@ class FocusMonitorService : Service() {
         const val ACTION_CANCEL_SESSION = "com.focus.app.ACTION_CANCEL_SESSION"
         const val ACTION_SKIP_BREAK = "com.focus.app.ACTION_SKIP_BREAK"
         const val ACTION_REFRESH_ALLOWED = "com.focus.app.ACTION_REFRESH_ALLOWED"
+        const val ACTION_TOGGLE_DND = "com.focus.app.ACTION_TOGGLE_DND"
 
         const val EXTRA_LABEL = "extra_label"
         const val EXTRA_DURATION_MINUTES = "extra_duration_minutes"

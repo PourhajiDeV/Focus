@@ -109,6 +109,7 @@ data class AppPreferences(
     val defaultSoundEnabled: Boolean = true,
     val defaultVibrateEnabled: Boolean = true,
     val defaultDndEnabled: Boolean = true,
+    val allowMediaInDnd: Boolean = true,
     val antiImpulseGuardEnabled: Boolean = true,
     val extraAllowedPackages: Set<String> = emptySet()
 )

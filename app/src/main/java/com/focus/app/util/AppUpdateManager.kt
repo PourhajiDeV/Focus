@@ -47,8 +47,8 @@ object AppUpdateManager {
                 @Suppress("DEPRECATION")
                 pm.getPackageInfo(context.packageName, 0)
             }
-            info.versionName ?: "1.3.1"
-        }.getOrDefault("1.3.1")
+            info.versionName ?: "1.3.2"
+        }.getOrDefault("1.3.2")
     }
 
     suspend fun checkForUpdate(context: Context): UpdateCheckResult = withContext(Dispatchers.IO) {

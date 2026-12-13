@@ -175,6 +175,10 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         repository.updatePreferences { it.copy(defaultDndEnabled = enabled) }
     }
 
+    fun setAllowMediaInDnd(enabled: Boolean) {
+        repository.updatePreferences { it.copy(allowMediaInDnd = enabled) }
+    }
+
     fun setAntiImpulseGuard(enabled: Boolean) {
         repository.updatePreferences { it.copy(antiImpulseGuardEnabled = enabled) }
     }

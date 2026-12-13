@@ -32,8 +32,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EditNote
@@ -62,6 +62,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -1006,30 +1008,33 @@ fun TimerScreen(
                             color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
                         )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            FocusOptionChip(
-                                modifier = Modifier.weight(1f),
-                                icon = Icons.AutoMirrored.Rounded.VolumeUp,
-                                label = strings.optionAlarmSound,
-                                active = soundEnabled,
-                                onClick = { soundEnabled = !soundEnabled }
-                            )
-                            FocusOptionChip(
-                                modifier = Modifier.weight(1f),
-                                icon = Icons.Rounded.Vibration,
-                                label = strings.optionVibration,
-                                active = vibrateEnabled,
-                                onClick = { vibrateEnabled = !vibrateEnabled }
-                            )
-                            FocusOptionChip(
-                                modifier = Modifier.weight(1f),
+                        Text(
+                            text = strings.soundPanelHeader,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SoundOptionRow(
                                 icon = Icons.Rounded.NotificationsOff,
-                                label = strings.optionSilenceAlerts,
-                                active = dndEnabled,
-                                onClick = { dndEnabled = !dndEnabled }
+                                title = strings.optionSilenceAlerts,
+                                subtitle = strings.optionSilenceAlertsSub,
+                                checked = dndEnabled,
+                                onCheckedChange = { dndEnabled = it }
+                            )
+                            SoundOptionRow(
+                                icon = Icons.Rounded.Alarm,
+                                title = strings.optionAlarmSound,
+                                subtitle = strings.optionAlarmSoundSub,
+                                checked = soundEnabled,
+                                onCheckedChange = { soundEnabled = it }
+                            )
+                            SoundOptionRow(
+                                icon = Icons.Rounded.Vibration,
+                                title = strings.optionVibration,
+                                subtitle = strings.optionVibrationSub,
+                                checked = vibrateEnabled,
+                                onCheckedChange = { vibrateEnabled = it }
                             )
                         }
                     }
@@ -1199,61 +1204,77 @@ private fun FocusBrandMark() {
 }
 
 @Composable
-private fun FocusOptionChip(
-    modifier: Modifier = Modifier,
+private fun SoundOptionRow(
     icon: ImageVector,
-    label: String,
-    active: Boolean,
-    onClick: () -> Unit
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
 ) {
-    val container = if (active) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-    }
-    val content = if (active) {
+    val activeColor = if (checked) {
         MaterialTheme.colorScheme.primary
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     Surface(
-        modifier = modifier
+        modifier = Modifier
+            .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
+            .clickable { onCheckedChange(!checked) },
         shape = RoundedCornerShape(14.dp),
-        color = container
+        color = if (checked) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+        }
     ) {
-        Column(
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
-                    .background(content.copy(alpha = 0.14f)),
+                    .background(activeColor.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = label,
-                    tint = content,
-                    modifier = Modifier.size(16.dp)
+                    contentDescription = title,
+                    tint = activeColor,
+                    modifier = Modifier.size(18.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(5.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (active) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary
+                )
             )
         }
     }

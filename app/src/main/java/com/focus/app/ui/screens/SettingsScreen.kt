@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.Shield
@@ -155,6 +156,13 @@ fun SettingsScreen(
                         subtitle = strings.defaultDndSubtitle,
                         checked = prefs.defaultDndEnabled,
                         onCheckedChange = { viewModel.setDefaultDnd(it) }
+                    )
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.PlayCircle,
+                        title = strings.allowMediaInDndTitle,
+                        subtitle = strings.allowMediaInDndSub,
+                        checked = prefs.allowMediaInDnd,
+                        onCheckedChange = { viewModel.setAllowMediaInDnd(it) }
                     )
                     SettingsSwitchRow(
                         icon = Icons.Rounded.Shield,

@@ -1,6 +1,8 @@
 package com.focus.app.ui
 
+import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -46,7 +48,10 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Sms
@@ -58,6 +63,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,6 +74,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -131,10 +139,17 @@ class FocusLockActivity : ComponentActivity() {
                 FocusLockScreen(
                     activeState = active,
                     antiImpulseGuardEnabled = prefs.antiImpulseGuardEnabled,
+                    allowMediaInDnd = prefs.allowMediaInDnd,
                     extraAllowedPackages = prefs.extraAllowedPackages,
                     onOpenPhone = { AllowedAppsHelper.openDefaultPhone(this) },
                     onOpenSms = { AllowedAppsHelper.openDefaultSms(this) },
                     onOpenExtraApp = { pkg -> AllowedAppsHelper.openPackage(this, pkg) },
+                    onToggleDnd = {
+                        val toggleIntent = Intent(this, FocusMonitorService::class.java).apply {
+                            action = FocusMonitorService.ACTION_TOGGLE_DND
+                        }
+                        startService(toggleIntent)
+                    },
                     onSkipBreak = {
                         val skipIntent = Intent(this, FocusMonitorService::class.java).apply {
                             action = FocusMonitorService.ACTION_SKIP_BREAK
@@ -177,10 +192,12 @@ class FocusLockActivity : ComponentActivity() {
 private fun FocusLockScreen(
     activeState: ActiveSessionState,
     antiImpulseGuardEnabled: Boolean,
+    allowMediaInDnd: Boolean,
     extraAllowedPackages: Set<String>,
     onOpenPhone: () -> Unit,
     onOpenSms: () -> Unit,
     onOpenExtraApp: (String) -> Unit,
+    onToggleDnd: () -> Unit,
     onSkipBreak: () -> Unit,
     onCancelSession: (String) -> Unit
 ) {
@@ -188,6 +205,16 @@ private fun FocusLockScreen(
     val strings = LocalStrings.current
     var showCancelDialog by remember { mutableStateOf(false) }
     var cancelReason by remember { mutableStateOf("") }
+
+    val audioManager = remember {
+        context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    }
+    val maxMediaVol = remember {
+        audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+    }
+    var mediaVolume by remember {
+        mutableIntStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC))
+    }
 
     val extraApps = remember(extraAllowedPackages) {
         val pm = context.packageManager
@@ -390,6 +417,125 @@ private fun FocusLockScreen(
                                 Text(strings.skipBreak)
                             }
                         } else {
+                            // Clear Sound & Video Control Card
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.PlayCircle,
+                                                contentDescription = null,
+                                                tint = primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Text(
+                                                text = strings.videoVolumeLabel,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+
+                                        Surface(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .clickable(onClick = onToggleDnd),
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (activeState.dndEnabled) {
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.surfaceVariant
+                                            }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(
+                                                    horizontal = 9.dp,
+                                                    vertical = 5.dp
+                                                ),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (activeState.dndEnabled) {
+                                                        Icons.Rounded.NotificationsOff
+                                                    } else {
+                                                        Icons.Rounded.NotificationsActive
+                                                    },
+                                                    contentDescription = null,
+                                                    tint = if (activeState.dndEnabled) {
+                                                        primary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    },
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = if (activeState.dndEnabled) {
+                                                        if (allowMediaInDnd) {
+                                                            strings.notifsMutedBadge
+                                                        } else {
+                                                            strings.optionSilenceAlerts
+                                                        }
+                                                    } else {
+                                                        strings.notifsOpenBadge
+                                                    },
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = if (activeState.dndEnabled) {
+                                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    },
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Slider(
+                                        value = mediaVolume.toFloat(),
+                                        onValueChange = { value ->
+                                            val next = value.toInt().coerceIn(0, maxMediaVol)
+                                            mediaVolume = next
+                                            audioManager.setStreamVolume(
+                                                AudioManager.STREAM_MUSIC,
+                                                next,
+                                                0
+                                            )
+                                        },
+                                        valueRange = 0f..maxMediaVol.toFloat(),
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = primary,
+                                            activeTrackColor = primary,
+                                            inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp)

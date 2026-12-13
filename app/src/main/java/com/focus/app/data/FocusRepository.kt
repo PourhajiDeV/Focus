@@ -171,6 +171,11 @@ class FocusRepository(context: Context) {
         _activeSession.value = loadActiveSession()
     }
 
+    fun setActiveDndEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_ACTIVE_DND, enabled).apply()
+        _activeSession.value = loadActiveSession()
+    }
+
     fun finishActiveSession(
         status: SessionStatus,
         cancelReason: String = ""
@@ -312,6 +317,7 @@ class FocusRepository(context: Context) {
             .putBoolean(KEY_DEFAULT_SOUND, next.defaultSoundEnabled)
             .putBoolean(KEY_DEFAULT_VIBRATE, next.defaultVibrateEnabled)
             .putBoolean(KEY_DEFAULT_DND, next.defaultDndEnabled)
+            .putBoolean(KEY_ALLOW_MEDIA_IN_DND, next.allowMediaInDnd)
             .putBoolean(KEY_ANTI_IMPULSE_GUARD, next.antiImpulseGuardEnabled)
             .putStringSet(KEY_EXTRA_ALLOWED_PACKAGES, next.extraAllowedPackages)
             .apply()
@@ -405,6 +411,7 @@ class FocusRepository(context: Context) {
             defaultSoundEnabled = prefs.getBoolean(KEY_DEFAULT_SOUND, true),
             defaultVibrateEnabled = prefs.getBoolean(KEY_DEFAULT_VIBRATE, true),
             defaultDndEnabled = prefs.getBoolean(KEY_DEFAULT_DND, true),
+            allowMediaInDnd = prefs.getBoolean(KEY_ALLOW_MEDIA_IN_DND, true),
             antiImpulseGuardEnabled = prefs.getBoolean(KEY_ANTI_IMPULSE_GUARD, true),
             extraAllowedPackages = prefs.getStringSet(KEY_EXTRA_ALLOWED_PACKAGES, emptySet())
                 ?.toSet() ?: emptySet()
@@ -559,6 +566,7 @@ class FocusRepository(context: Context) {
         private const val KEY_DEFAULT_SOUND = "pref_default_sound"
         private const val KEY_DEFAULT_VIBRATE = "pref_default_vibrate"
         private const val KEY_DEFAULT_DND = "pref_default_dnd"
+        private const val KEY_ALLOW_MEDIA_IN_DND = "pref_allow_media_in_dnd"
         private const val KEY_ANTI_IMPULSE_GUARD = "pref_anti_impulse_guard"
         private const val KEY_EXTRA_ALLOWED_PACKAGES = "pref_extra_allowed_packages"
     }
