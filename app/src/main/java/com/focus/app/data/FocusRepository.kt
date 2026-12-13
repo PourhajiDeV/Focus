@@ -320,6 +320,7 @@ class FocusRepository(context: Context) {
             .putBoolean(KEY_ALLOW_MEDIA_IN_DND, next.allowMediaInDnd)
             .putBoolean(KEY_AUTO_CHECK_UPDATES, next.autoCheckUpdates)
             .putBoolean(KEY_ANTI_IMPULSE_GUARD, next.antiImpulseGuardEnabled)
+            .putBoolean(KEY_SPECIAL_EDITION_UNLOCKED, next.specialEditionUnlocked)
             .putStringSet(KEY_EXTRA_ALLOWED_PACKAGES, next.extraAllowedPackages)
             .apply()
         _preferences.value = next
@@ -415,6 +416,7 @@ class FocusRepository(context: Context) {
             allowMediaInDnd = prefs.getBoolean(KEY_ALLOW_MEDIA_IN_DND, true),
             autoCheckUpdates = prefs.getBoolean(KEY_AUTO_CHECK_UPDATES, true),
             antiImpulseGuardEnabled = prefs.getBoolean(KEY_ANTI_IMPULSE_GUARD, true),
+            specialEditionUnlocked = prefs.getBoolean(KEY_SPECIAL_EDITION_UNLOCKED, false),
             extraAllowedPackages = prefs.getStringSet(KEY_EXTRA_ALLOWED_PACKAGES, emptySet())
                 ?.toSet() ?: emptySet()
         )
@@ -571,6 +573,7 @@ class FocusRepository(context: Context) {
         private const val KEY_ALLOW_MEDIA_IN_DND = "pref_allow_media_in_dnd"
         private const val KEY_AUTO_CHECK_UPDATES = "pref_auto_check_updates"
         private const val KEY_ANTI_IMPULSE_GUARD = "pref_anti_impulse_guard"
+        private const val KEY_SPECIAL_EDITION_UNLOCKED = "pref_special_edition_unlocked"
         private const val KEY_EXTRA_ALLOWED_PACKAGES = "pref_extra_allowed_packages"
     }
 }

@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.QueryStats
@@ -49,7 +50,14 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -486,9 +494,12 @@ fun SettingsScreen(
                 }
             }
 
-            // About the Creator (PourhajiDeV & Story)
+            // About the Creator (PourhajiDeV)
             AboutCreatorCard(
                 versionName = viewModel.currentAppVersion,
+                specialUnlocked = prefs.specialEditionUnlocked,
+                onTryUnlock = { code -> viewModel.tryUnlockSpecialEdition(code) },
+                onHideSpecial = { viewModel.hideSpecialEdition() },
                 onOpenUrl = { url ->
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -677,14 +688,25 @@ private fun ThemePreviewTile(
 @Composable
 private fun AboutCreatorCard(
     versionName: String,
+    specialUnlocked: Boolean,
+    onTryUnlock: (String) -> Boolean,
+    onHideSpecial: () -> Unit,
     onOpenUrl: (String) -> Unit
 ) {
     val strings = LocalStrings.current
+    var versionTapCount by remember { mutableIntStateOf(0) }
+    var showSecretDialog by remember { mutableStateOf(false) }
+    var secretInput by remember { mutableStateOf("") }
+    var secretError by remember { mutableStateOf(false) }
+
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
+        border = BorderStroke(1.dp, primary.copy(alpha = 0.28f))
     ) {
         Column(
             modifier = Modifier
@@ -696,20 +718,38 @@ private fun AboutCreatorCard(
             Text(
                 text = strings.aboutTitle,
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
+                color = primary
             )
 
-            Text(
-                text = strings.aboutDeveloper,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(
+                    text = strings.aboutDeveloper,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.SansSerif,
+                    letterSpacing = 0.5.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
 
-            AnimatedHeartBadge()
+            if (specialUnlocked) {
+                AnimatedHeartBadge()
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                ) {
+                    Text(
+                        text = strings.aboutSpecialDate,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
 
             Text(
-                text = strings.aboutStory,
+                text = if (specialUnlocked) strings.aboutStorySpecial else strings.aboutStoryPublic,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -719,87 +759,171 @@ private fun AboutCreatorCard(
                 color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            // Featured Website Showcase: </> PourhajiDeV.iR
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Surface(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .clip(RoundedCornerShape(16.dp))
                         .clickable { onOpenUrl("https://pourhajidev.ir") },
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
+                    border = BorderStroke(
+                        1.2.dp,
+                        Brush.horizontalGradient(listOf(primary, secondary))
+                    )
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 10.dp),
+                            .padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Public,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(17.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(primary.copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Code,
+                                contentDescription = null,
+                                tint = primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
                         Text(
                             text = strings.aboutWebsiteLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.SansSerif,
+                            letterSpacing = 0.8.sp,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                            softWrap = false
                         )
-                    }
-                }
 
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { onOpenUrl("https://github.com/PourhajiDeV/Focus") },
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
                         Icon(
-                            imageVector = Icons.Rounded.Code,
+                            imageVector = Icons.Rounded.OpenInNew,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(17.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = strings.aboutGitHubLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                            tint = primary,
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
             }
 
+            // Secondary GitHub Link
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { onOpenUrl("https://github.com/PourhajiDeV/Focus") },
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Public,
+                        contentDescription = null,
+                        tint = primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = strings.aboutGitHubLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+
+            // Discreet 5-tap version trigger for secret edition
             Text(
                 text = "Focus v$versionName",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable {
+                        versionTapCount++
+                        if (versionTapCount >= 5) {
+                            versionTapCount = 0
+                            if (specialUnlocked) {
+                                onHideSpecial()
+                            } else {
+                                secretInput = ""
+                                secretError = false
+                                showSecretDialog = true
+                            }
+                        }
+                    }
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
             )
         }
+    }
+
+    if (showSecretDialog) {
+        AlertDialog(
+            onDismissRequest = { showSecretDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text(strings.secretUnlockTitle) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = secretInput,
+                        onValueChange = {
+                            secretInput = it
+                            secretError = false
+                        },
+                        placeholder = { Text(strings.secretUnlockHint) },
+                        isError = secretError,
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (secretError) {
+                        Text(
+                            text = strings.secretUnlockError,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (onTryUnlock(secretInput)) {
+                            showSecretDialog = false
+                        } else {
+                            secretError = true
+                        }
+                    }
+                ) {
+                    Text(strings.secretUnlockConfirm)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSecretDialog = false }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
     }
 }
 

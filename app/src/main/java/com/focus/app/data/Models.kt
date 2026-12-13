@@ -112,5 +112,6 @@ data class AppPreferences(
     val allowMediaInDnd: Boolean = true,
     val autoCheckUpdates: Boolean = true,
     val antiImpulseGuardEnabled: Boolean = true,
+    val specialEditionUnlocked: Boolean = false,
     val extraAllowedPackages: Set<String> = emptySet()
 )

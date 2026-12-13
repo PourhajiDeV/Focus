@@ -197,6 +197,39 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         repository.updatePreferences { it.copy(antiImpulseGuardEnabled = enabled) }
     }
 
+    fun tryUnlockSpecialEdition(rawInput: String): Boolean {
+        val normalized = normalizeDigits(rawInput)
+            .replace("-", "/")
+            .replace(".", "/")
+            .replace(" ", "")
+            .trim()
+
+        val valid = normalized == "1405/4/26" ||
+            normalized == "1405/04/26" ||
+            normalized == "14050426"
+
+        if (valid) {
+            repository.updatePreferences { it.copy(specialEditionUnlocked = true) }
+        }
+        return valid
+    }
+
+    fun hideSpecialEdition() {
+        repository.updatePreferences { it.copy(specialEditionUnlocked = false) }
+    }
+
+    private fun normalizeDigits(input: String): String {
+        val sb = StringBuilder(input.length)
+        for (ch in input) {
+            when (ch) {
+                in '۰'..'۹' -> sb.append(('0'.code + (ch.code - '۰'.code)).toChar())
+                in '٠'..'٩' -> sb.append(('0'.code + (ch.code - '٠'.code)).toChar())
+                else -> sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
+
     fun toggleExtraAllowedPackage(packageName: String) {
         repository.updatePreferences { prefs ->
             val nextSet = prefs.extraAllowedPackages.toMutableSet()
