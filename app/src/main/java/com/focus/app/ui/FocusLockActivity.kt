@@ -83,6 +83,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -105,6 +106,7 @@ import com.focus.app.ui.theme.FocusTheme
 import com.focus.app.ui.theme.LocalStrings
 import com.focus.app.ui.theme.glassFillColor
 import com.focus.app.ui.theme.glassSpecularBorder
+import com.focus.app.ui.theme.realGlassBlur
 import com.focus.app.util.AllowedAppsHelper
 import com.focus.app.util.TimeFormatters
 import kotlinx.coroutines.delay
@@ -132,6 +134,14 @@ class FocusLockActivity : ComponentActivity() {
             LaunchedEffect(active.isActive) {
                 if (!active.isActive) {
                     finish()
+                }
+            }
+
+            // Local UI countdown safety net so the timer never freezes even if an OEM delays service ticks
+            LaunchedEffect(active.isActive, active.endAtMillis, active.phase) {
+                while (active.isActive) {
+                    repo.updateActiveRemainingSeconds()
+                    delay(500L)
                 }
             }
 
@@ -277,9 +287,10 @@ private fun FocusLockScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
+                                modifier = Modifier.realGlassBlur(shape = CircleShape, blurRadius = 22.dp),
                                 shape = CircleShape,
-                                color = glassFillColor(0.62f),
-                                border = glassSpecularBorder(accent = primary, emphasis = 1.05f)
+                                color = Color.Transparent,
+                                border = glassSpecularBorder(accent = primary, emphasis = 1.15f)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -420,10 +431,12 @@ private fun FocusLockScreen(
                         } else {
                             // Clear Sound & Video Control Card
                             Surface(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .realGlassBlur(shape = RoundedCornerShape(24.dp), blurRadius = 26.dp),
                                 shape = RoundedCornerShape(24.dp),
-                                color = glassFillColor(),
-                                border = glassSpecularBorder(accent = primary)
+                                color = Color.Transparent,
+                                border = glassSpecularBorder(accent = primary, emphasis = 1.15f)
                             ) {
                                 Column(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),

@@ -83,6 +83,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -100,6 +101,7 @@ import com.focus.app.ui.theme.ParallaxSectionHeader
 import com.focus.app.ui.theme.ThemeSpec
 import com.focus.app.ui.theme.glassFillColor
 import com.focus.app.ui.theme.glassSpecularBorder
+import com.focus.app.ui.theme.realGlassBlur
 import com.focus.app.util.PermissionsHelper
 
 @Composable
@@ -136,10 +138,12 @@ fun SettingsScreen(
 
             // Appearance & Defaults
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .realGlassBlur(shape = RoundedCornerShape(26.dp), blurRadius = 26.dp),
                 shape = RoundedCornerShape(26.dp),
-                color = glassFillColor(),
-                border = glassSpecularBorder()
+                color = Color.Transparent,
+                border = glassSpecularBorder(emphasis = 1.1f)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -195,10 +199,12 @@ fun SettingsScreen(
 
             // Optional Extra Allowed Apps Card
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .realGlassBlur(shape = RoundedCornerShape(26.dp), blurRadius = 26.dp),
                 shape = RoundedCornerShape(26.dp),
-                color = glassFillColor(),
-                border = glassSpecularBorder()
+                color = Color.Transparent,
+                border = glassSpecularBorder(emphasis = 1.1f)
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -279,10 +285,12 @@ fun SettingsScreen(
 
             // Required & Huawei Permissions
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .realGlassBlur(shape = RoundedCornerShape(26.dp), blurRadius = 26.dp),
                 shape = RoundedCornerShape(26.dp),
-                color = glassFillColor(),
-                border = glassSpecularBorder()
+                color = Color.Transparent,
+                border = glassSpecularBorder(emphasis = 1.1f)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -361,10 +369,12 @@ fun SettingsScreen(
 
             // App Updates (User-Initiated GitHub Releases Check)
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .realGlassBlur(shape = RoundedCornerShape(26.dp), blurRadius = 26.dp),
                 shape = RoundedCornerShape(26.dp),
-                color = glassFillColor(),
-                border = glassSpecularBorder(accent = MaterialTheme.colorScheme.primary)
+                color = Color.Transparent,
+                border = glassSpecularBorder(accent = MaterialTheme.colorScheme.primary, emphasis = 1.15f)
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -470,10 +480,12 @@ fun SettingsScreen(
 
             // Offline Privacy Card
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .realGlassBlur(shape = RoundedCornerShape(24.dp), blurRadius = 24.dp),
                 shape = RoundedCornerShape(24.dp),
-                color = glassFillColor(0.60f),
-                border = glassSpecularBorder(accent = MaterialTheme.colorScheme.primary, emphasis = 1.05f)
+                color = Color.Transparent,
+                border = glassSpecularBorder(accent = MaterialTheme.colorScheme.primary, emphasis = 1.15f)
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
@@ -540,10 +552,12 @@ private fun ThemeGalleryCard(
     val activeName = if (strings.isPersian) resolvedSpec.faName else resolvedSpec.enName
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .realGlassBlur(shape = RoundedCornerShape(26.dp), blurRadius = 26.dp),
         shape = RoundedCornerShape(26.dp),
-        color = glassFillColor(),
-        border = glassSpecularBorder(accent = MaterialTheme.colorScheme.primary, emphasis = 1.05f)
+        color = Color.Transparent,
+        border = glassSpecularBorder(accent = MaterialTheme.colorScheme.primary, emphasis = 1.15f)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -709,10 +723,12 @@ private fun AboutCreatorCard(
     val secondary = MaterialTheme.colorScheme.secondary
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .realGlassBlur(shape = RoundedCornerShape(28.dp), blurRadius = 28.dp),
         shape = RoundedCornerShape(28.dp),
-        color = glassFillColor(0.62f),
-        border = glassSpecularBorder(accent = primary, width = 1.dp, emphasis = 1.15f)
+        color = Color.Transparent,
+        border = glassSpecularBorder(accent = primary, width = 1.05.dp, emphasis = 1.25f)
     ) {
         Column(
             modifier = Modifier

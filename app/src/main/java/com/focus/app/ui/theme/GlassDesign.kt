@@ -31,6 +31,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -40,6 +42,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
@@ -47,12 +50,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeDefaults
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 
 /**
- * Focus v2.0 Liquid Glass Design System
- * Inspired by iOS Liquid Glass: directional specular rims, translucent layered tinting,
- * GPU-friendly ambient Aqua Splash & Persian Turquoise mesh lighting, and calm tactile physics.
+ * Shared Haze backdrop state pointing at the vivid ambient mesh layer so every card
+ * can apply real-time Gaussian blur + subtle frosted noise grain (Telegram / iOS style).
  */
+val LocalBgHazeState = compositionLocalOf<HazeState?> { null }
+
 object GlassPalette {
     val AquaSplash = Color(0xFF2CE3EC)
     val AquaSplashSoft = Color(0xFF7CF0F5)
@@ -62,18 +72,18 @@ object GlassPalette {
     val PersianTurquoiseLight = Color(0xFF3CD1C9)
     val PersianTurquoiseDeep = Color(0xFF086D73)
 
-    val LapisGlow = Color(0xFF1E5D8A)
+    val LapisGlow = Color(0xFF1769AA)
+    val MintGlow = Color(0xFF3EE6C8)
 }
 
 @Composable
 fun glassFillColor(alphaOverride: Float? = null): Color {
     val spec = LocalResolvedThemeSpec.current
-    val cs = MaterialTheme.colorScheme
     return if (spec.isDark) {
-        val base = alphaOverride ?: 0.56f
-        cs.surface.copy(alpha = base)
+        val base = alphaOverride ?: 0.34f
+        Color(0xFF0B222A).copy(alpha = base)
     } else {
-        val base = alphaOverride ?: 0.68f
+        val base = alphaOverride ?: 0.46f
         Color.White.copy(alpha = base)
     }
 }
@@ -82,46 +92,85 @@ fun glassFillColor(alphaOverride: Float? = null): Color {
 fun glassNestedFillColor(): Color {
     val spec = LocalResolvedThemeSpec.current
     return if (spec.isDark) {
-        Color.White.copy(alpha = 0.07f)
+        Color.White.copy(alpha = 0.09f)
     } else {
-        Color.White.copy(alpha = 0.52f)
+        Color.White.copy(alpha = 0.56f)
     }
 }
 
 @Composable
 fun glassSpecularBorder(
     accent: Color? = null,
-    width: Dp = 0.9.dp,
+    width: Dp = 1.dp,
     emphasis: Float = 1f
 ): BorderStroke {
     val spec = LocalResolvedThemeSpec.current
     val cs = MaterialTheme.colorScheme
-    val topColor = if (spec.isDark) {
-        (accent ?: Color.White).copy(alpha = (0.36f * emphasis).coerceAtMost(0.75f))
+    val topStart = if (spec.isDark) {
+        Color.White.copy(alpha = (0.42f * emphasis).coerceAtMost(0.75f))
     } else {
-        Color.White.copy(alpha = (0.92f * emphasis).coerceAtMost(1f))
+        Color.White.copy(alpha = (0.95f * emphasis).coerceAtMost(1f))
     }
-    val midColor = if (spec.isDark) {
-        (accent ?: cs.primary).copy(alpha = (0.09f * emphasis).coerceAtMost(0.35f))
+    val upperAccent = (accent ?: cs.primary).copy(alpha = (if (spec.isDark) 0.28f else 0.24f) * emphasis)
+    val mid = if (spec.isDark) {
+        Color.White.copy(alpha = 0.06f)
     } else {
-        (accent ?: cs.primary).copy(alpha = (0.14f * emphasis).coerceAtMost(0.35f))
+        Color.White.copy(alpha = 0.32f)
     }
-    val bottomColor = if (spec.isDark) {
-        (accent ?: cs.secondary).copy(alpha = (0.18f * emphasis).coerceAtMost(0.45f))
-    } else {
-        (accent ?: cs.primary).copy(alpha = (0.20f * emphasis).coerceAtMost(0.42f))
-    }
+    val bottomEnd = (accent ?: cs.secondary).copy(alpha = (if (spec.isDark) 0.30f else 0.26f) * emphasis)
+
     return BorderStroke(
         width = width,
         brush = Brush.linearGradient(
-            colors = listOf(topColor, midColor, bottomColor)
+            colors = listOf(topStart, upperAccent, mid, bottomEnd)
         )
     )
 }
 
 /**
- * Lightweight ambient Aqua Splash + Persian Turquoise radial mesh backdrop.
- * Optional [parallaxOffsetPx] shifts glow orbs smoothly inside the draw lambda (zero recomposition).
+ * Applies true real-time Gaussian backdrop blur + frosted grain noise + directional tint
+ * (Telegram / iOS 26 Liquid Glass look) whenever a parent HazeSource is present.
+ */
+@Composable
+fun Modifier.realGlassBlur(
+    shape: Shape,
+    blurRadius: Dp = 26.dp,
+    tintAlpha: Float? = null,
+    noiseFactor: Float = 0.045f,
+    hazeStateOverride: HazeState? = null
+): Modifier {
+    val spec = LocalResolvedThemeSpec.current
+    val hazeState = hazeStateOverride ?: LocalBgHazeState.current
+    val tintColor = if (spec.isDark) {
+        Color(0xFF0A2028).copy(alpha = tintAlpha ?: 0.42f)
+    } else {
+        Color.White.copy(alpha = tintAlpha ?: 0.56f)
+    }
+
+    return if (hazeState != null) {
+        this
+            .clip(shape)
+            .hazeEffect(
+                state = hazeState,
+                style = HazeStyle(
+                    backgroundColor = if (spec.isDark) Color(0xFF051318) else Color(0xFFECF9FA),
+                    tint = HazeTint(tintColor),
+                    blurRadius = blurRadius,
+                    noiseFactor = noiseFactor,
+                    fallbackTint = HazeTint(
+                        if (spec.isDark) Color(0xFF0B222A).copy(alpha = 0.78f)
+                        else Color.White.copy(alpha = 0.80f)
+                    )
+                )
+            )
+    } else {
+        this.clip(shape).background(tintColor)
+    }
+}
+
+/**
+ * Vivid, layered Aqua Splash + Persian Turquoise ambient canvas marked as a Haze source.
+ * Real refraction shapes (crisp orbs + soft rings) give frosted glass cards genuine depth & glow.
  */
 @Composable
 fun AmbientGlassBackdrop(
@@ -131,81 +180,136 @@ fun AmbientGlassBackdrop(
 ) {
     val spec = LocalResolvedThemeSpec.current
     val cs = MaterialTheme.colorScheme
+    val bgHazeState = remember { HazeState() }
 
     val primaryOrb = cs.primary
     val secondaryOrb = cs.secondary
     val tertiaryOrb = if (spec.isDark) GlassPalette.LapisGlow else GlassPalette.AquaSplashSoft
+    val mintOrb = GlassPalette.MintGlow
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(cs.background)
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        // Layer 0: Vivid chromatic mesh marked as hazeSource for real frosted blur cards
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = bgHazeState)
+        ) {
             val w = size.width
             val h = size.height
             val shift = (parallaxOffsetProvider() * 0.14f).coerceIn(-160f, 160f)
 
-            val orbAlphaMain = if (spec.isDark) 0.22f else 0.20f
-            val orbAlphaSec = if (spec.isDark) 0.16f else 0.16f
-            val orbAlphaThird = if (spec.isDark) 0.15f else 0.18f
+            val mainAlpha = if (spec.isDark) 0.44f else 0.36f
+            val secAlpha = if (spec.isDark) 0.34f else 0.30f
+            val thirdAlpha = if (spec.isDark) 0.38f else 0.34f
+            val ringAlpha = if (spec.isDark) 0.22f else 0.24f
 
-            // Top-right Aqua Splash luminous pool
+            // Subtle diagonal base sheen
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = if (spec.isDark) {
+                        listOf(
+                            Color(0xFF061A22),
+                            Color(0xFF041016),
+                            Color(0xFF07222B)
+                        )
+                    } else {
+                        listOf(
+                            Color(0xFFE0F8FA),
+                            Color(0xFFF1FCFD),
+                            Color(0xFFD6F3F6)
+                        )
+                    }
+                )
+            )
+
+            // Vivid top-right Aqua Splash luminous sphere
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(primaryOrb.copy(alpha = orbAlphaMain), Color.Transparent),
-                    center = Offset(w * 0.86f, h * 0.12f - shift * 0.8f),
-                    radius = w * 0.82f
+                    colors = listOf(primaryOrb.copy(alpha = mainAlpha), primaryOrb.copy(alpha = 0.08f), Color.Transparent),
+                    center = Offset(w * 0.85f, h * 0.10f - shift * 0.8f),
+                    radius = w * 0.68f
                 ),
-                center = Offset(w * 0.86f, h * 0.12f - shift * 0.8f),
-                radius = w * 0.82f
+                center = Offset(w * 0.85f, h * 0.10f - shift * 0.8f),
+                radius = w * 0.68f
+            )
+
+            // Crisp smaller Aqua highlight orb for striking refraction through blurred cards
+            drawCircle(
+                color = primaryOrb.copy(alpha = if (spec.isDark) 0.28f else 0.26f),
+                center = Offset(w * 0.18f, h * 0.19f + shift * 0.3f),
+                radius = w * 0.19f
             )
 
             // Mid-left Persian Turquoise depth pool
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(secondaryOrb.copy(alpha = orbAlphaSec), Color.Transparent),
-                    center = Offset(w * 0.12f, h * 0.44f + shift * 0.55f),
-                    radius = w * 0.78f
+                    colors = listOf(secondaryOrb.copy(alpha = secAlpha), secondaryOrb.copy(alpha = 0.06f), Color.Transparent),
+                    center = Offset(w * 0.10f, h * 0.45f + shift * 0.55f),
+                    radius = w * 0.72f
                 ),
-                center = Offset(w * 0.12f, h * 0.44f + shift * 0.55f),
-                radius = w * 0.78f
+                center = Offset(w * 0.10f, h * 0.45f + shift * 0.55f),
+                radius = w * 0.72f
             )
 
-            // Lower Lapis / Soft Aqua glow behind the floating tab bar
+            // Mid-right mint refraction ribbon orb
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(tertiaryOrb.copy(alpha = orbAlphaThird), Color.Transparent),
-                    center = Offset(w * 0.65f, h * 0.88f - shift * 0.4f),
-                    radius = w * 0.76f
+                    colors = listOf(mintOrb.copy(alpha = if (spec.isDark) 0.22f else 0.24f), Color.Transparent),
+                    center = Offset(w * 0.88f, h * 0.58f - shift * 0.4f),
+                    radius = w * 0.46f
                 ),
-                center = Offset(w * 0.65f, h * 0.88f - shift * 0.4f),
-                radius = w * 0.76f
+                center = Offset(w * 0.88f, h * 0.58f - shift * 0.4f),
+                radius = w * 0.46f
+            )
+
+            // Delicate luminous geometric ring behind mid cards (looks extraordinary through real blur!)
+            drawCircle(
+                color = primaryOrb.copy(alpha = ringAlpha),
+                center = Offset(w * 0.52f, h * 0.36f - shift * 0.25f),
+                radius = w * 0.42f,
+                style = Stroke(width = 16.dp.toPx())
+            )
+
+            // Lower Lapis / Soft Aqua glow behind the floating Telegram-style tab bar
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(tertiaryOrb.copy(alpha = thirdAlpha), Color.Transparent),
+                    center = Offset(w * 0.62f, h * 0.90f - shift * 0.35f),
+                    radius = w * 0.72f
+                ),
+                center = Offset(w * 0.62f, h * 0.90f - shift * 0.35f),
+                radius = w * 0.72f
             )
         }
 
-        content()
+        CompositionLocalProvider(LocalBgHazeState provides bgHazeState) {
+            content()
+        }
     }
 }
 
 /**
- * Signature iPhone Liquid Glass card with directional specular rim, subtle top sheen,
- * and adaptive frosted translucency.
+ * Signature Telegram / iPhone Liquid Glass card with real backdrop blur, micro-grain noise,
+ * directional specular rim, and subtle top gloss sheen.
  */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(26.dp),
     accent: Color? = null,
+    blurRadius: Dp = 26.dp,
     fillAlpha: Float? = null,
-    borderWidth: Dp = 0.95.dp,
+    borderWidth: Dp = 1.dp,
     borderEmphasis: Float = 1f,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val spec = LocalResolvedThemeSpec.current
-    val fill = glassFillColor(fillAlpha)
     val rim = glassSpecularBorder(accent = accent, width = borderWidth, emphasis = borderEmphasis)
     val view = LocalView.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -216,15 +320,19 @@ fun GlassCard(
         label = "glassCardScale"
     )
 
-    val topSheenColor = if (spec.isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.58f)
-    val bottomTintColor = (accent ?: MaterialTheme.colorScheme.primary).copy(alpha = if (spec.isDark) 0.05f else 0.04f)
+    val topSheenColor = if (spec.isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.65f)
+    val bottomTintColor = (accent ?: MaterialTheme.colorScheme.primary).copy(alpha = if (spec.isDark) 0.08f else 0.06f)
 
     val cardModifier = modifier
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
         }
-        .clip(shape)
+        .realGlassBlur(
+            shape = shape,
+            blurRadius = blurRadius,
+            tintAlpha = fillAlpha
+        )
         .then(
             if (onClick != null) {
                 Modifier.clickable(
@@ -242,9 +350,9 @@ fun GlassCard(
     Surface(
         modifier = cardModifier,
         shape = shape,
-        color = fill,
+        color = Color.Transparent,
         border = rim,
-        shadowElevation = if (spec.isDark) 0.dp else 4.dp
+        shadowElevation = if (spec.isDark) 0.dp else 6.dp
     ) {
         Box(
             modifier = Modifier.background(
@@ -309,13 +417,13 @@ fun GlassPillButton(
 
     val border = if (isPrimary) {
         BorderStroke(
-            0.8.dp,
+            0.9.dp,
             Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = if (spec.isDark) 0.4f else 0.7f), Color.Transparent)
+                listOf(Color.White.copy(alpha = if (spec.isDark) 0.48f else 0.85f), Color.Transparent)
             )
         )
     } else {
-        glassSpecularBorder(accent = accent, width = 0.85.dp)
+        glassSpecularBorder(accent = accent, width = 0.9.dp)
     }
 
     Surface(
@@ -325,7 +433,13 @@ fun GlassPillButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(CircleShape)
+            .then(
+                if (!isPrimary) {
+                    Modifier.realGlassBlur(shape = CircleShape, blurRadius = 20.dp)
+                } else {
+                    Modifier.clip(CircleShape)
+                }
+            )
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -337,7 +451,7 @@ fun GlassPillButton(
         shape = CircleShape,
         color = Color.Transparent,
         border = border,
-        shadowElevation = if (isPrimary && enabled && !spec.isDark) 5.dp else 0.dp
+        shadowElevation = if (isPrimary && enabled && !spec.isDark) 6.dp else 0.dp
     ) {
         Row(
             modifier = Modifier

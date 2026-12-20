@@ -64,6 +64,7 @@ import com.focus.app.ui.theme.GlassPillButton
 import com.focus.app.ui.theme.LocalStrings
 import com.focus.app.ui.theme.glassFillColor
 import com.focus.app.ui.theme.glassSpecularBorder
+import com.focus.app.ui.theme.realGlassBlur
 import com.focus.app.util.AppBlockHelper
 
 class AppBlockedActivity : ComponentActivity() {
@@ -188,10 +189,11 @@ private fun AppBlockedScreen(
             Surface(
                 modifier = Modifier
                     .widthIn(max = 400.dp)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .realGlassBlur(shape = RoundedCornerShape(30.dp), blurRadius = 30.dp),
                 shape = RoundedCornerShape(30.dp),
-                color = glassFillColor(0.66f),
-                border = glassSpecularBorder(accent = errorColor, width = 1.dp, emphasis = 1.15f)
+                color = Color.Transparent,
+                border = glassSpecularBorder(accent = errorColor, width = 1.05.dp, emphasis = 1.25f)
             ) {
             Column(
                 modifier = Modifier

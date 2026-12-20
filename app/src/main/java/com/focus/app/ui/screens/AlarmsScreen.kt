@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import com.focus.app.ui.theme.ParallaxSectionHeader
 import com.focus.app.ui.theme.glassFillColor
 import com.focus.app.ui.theme.glassSpecularBorder
+import com.focus.app.ui.theme.realGlassBlur
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -222,12 +223,13 @@ private fun AlarmCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
+            .realGlassBlur(shape = RoundedCornerShape(26.dp), blurRadius = 26.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(26.dp),
-        color = glassFillColor(),
+        color = androidx.compose.ui.graphics.Color.Transparent,
         border = glassSpecularBorder(
-            accent = if (alarm.isEnabled) MaterialTheme.colorScheme.primary else null
+            accent = if (alarm.isEnabled) MaterialTheme.colorScheme.primary else null,
+            emphasis = 1.1f
         )
     ) {
         Row(

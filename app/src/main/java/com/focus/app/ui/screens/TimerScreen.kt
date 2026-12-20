@@ -81,6 +81,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -102,6 +103,7 @@ import com.focus.app.ui.theme.GlassPillButton
 import com.focus.app.ui.theme.LocalStrings
 import com.focus.app.ui.theme.glassFillColor
 import com.focus.app.ui.theme.glassSpecularBorder
+import com.focus.app.ui.theme.realGlassBlur
 import com.focus.app.util.ShareCardGenerator
 import com.focus.app.util.TimeFormatters
 import java.util.Calendar
@@ -260,11 +262,11 @@ fun TimerScreen(
                     // Clean Language Switch Pill (FA / EN)
                     Surface(
                         modifier = Modifier
-                            .clip(CircleShape)
+                            .realGlassBlur(shape = CircleShape, blurRadius = 20.dp)
                             .clickable { viewModel.setPersianLanguage(!prefs.isPersian) },
                         shape = CircleShape,
-                        color = glassFillColor(),
-                        border = glassSpecularBorder(emphasis = 1.05f)
+                        color = Color.Transparent,
+                        border = glassSpecularBorder(emphasis = 1.15f)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -295,10 +297,10 @@ fun TimerScreen(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
+                        .realGlassBlur(shape = RoundedCornerShape(22.dp), blurRadius = 22.dp)
                         .clickable { showGoalDialog = true },
-                    shape = RoundedCornerShape(20.dp),
-                    color = glassFillColor(),
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color.Transparent,
                     border = glassSpecularBorder(accent = MaterialTheme.colorScheme.primary)
                 ) {
                     Column(
@@ -496,13 +498,15 @@ fun TimerScreen(
                 )
 
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .realGlassBlur(shape = RoundedCornerShape(30.dp), blurRadius = 28.dp),
                     shape = RoundedCornerShape(30.dp),
-                    color = glassFillColor(0.58f),
+                    color = Color.Transparent,
                     border = glassSpecularBorder(
                         accent = MaterialTheme.colorScheme.primary,
-                        width = 1.dp,
-                        emphasis = 1.2f
+                        width = 1.05.dp,
+                        emphasis = 1.25f
                     )
                 ) {
                     Column(
@@ -766,10 +770,12 @@ fun TimerScreen(
 
                 // Unified Session Tag & Lock Options Card
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .realGlassBlur(shape = RoundedCornerShape(26.dp), blurRadius = 26.dp),
                     shape = RoundedCornerShape(26.dp),
-                    color = glassFillColor(),
-                    border = glassSpecularBorder()
+                    color = Color.Transparent,
+                    border = glassSpecularBorder(emphasis = 1.1f)
                 ) {
                     Column(
                         modifier = Modifier

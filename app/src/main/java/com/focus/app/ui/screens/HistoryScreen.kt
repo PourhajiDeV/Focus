@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import com.focus.app.ui.theme.ParallaxSectionHeader
 import com.focus.app.ui.theme.glassFillColor
 import com.focus.app.ui.theme.glassSpecularBorder
+import com.focus.app.ui.theme.realGlassBlur
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -60,6 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -340,10 +342,12 @@ private fun WeeklyChartCard(
     val maxMinutes = (weeklyPoints.maxOfOrNull { it.minutes } ?: 0L).coerceAtLeast(30L)
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .realGlassBlur(shape = RoundedCornerShape(26.dp), blurRadius = 26.dp),
         shape = RoundedCornerShape(26.dp),
-        color = glassFillColor(),
-        border = glassSpecularBorder(accent = primary, emphasis = 1.05f)
+        color = Color.Transparent,
+        border = glassSpecularBorder(accent = primary, emphasis = 1.15f)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -474,10 +478,12 @@ private fun WeeklyChartCard(
 private fun TopicBreakdownCard(topics: List<TopicFocusStat>) {
     val strings = LocalStrings.current
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .realGlassBlur(shape = RoundedCornerShape(24.dp), blurRadius = 24.dp),
         shape = RoundedCornerShape(24.dp),
-        color = glassFillColor(),
-        border = glassSpecularBorder()
+        color = Color.Transparent,
+        border = glassSpecularBorder(emphasis = 1.05f)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -532,10 +538,10 @@ private fun StatTile(
     label: String
 ) {
     Surface(
-        modifier = modifier,
+        modifier = modifier.realGlassBlur(shape = RoundedCornerShape(22.dp), blurRadius = 22.dp),
         shape = RoundedCornerShape(22.dp),
-        color = glassFillColor(),
-        border = glassSpecularBorder(accent = MaterialTheme.colorScheme.primary, emphasis = 0.9f)
+        color = Color.Transparent,
+        border = glassSpecularBorder(accent = MaterialTheme.colorScheme.primary, emphasis = 1.05f)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
@@ -592,10 +598,12 @@ private fun SessionCard(
     }
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .realGlassBlur(shape = RoundedCornerShape(22.dp), blurRadius = 22.dp),
         shape = RoundedCornerShape(22.dp),
-        color = glassFillColor(),
-        border = glassSpecularBorder(accent = statusColor, emphasis = 0.85f)
+        color = Color.Transparent,
+        border = glassSpecularBorder(accent = statusColor, emphasis = 1.0f)
     ) {
         Row(
             modifier = Modifier

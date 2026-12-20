@@ -20,8 +20,8 @@ android {
         applicationId = "com.focus.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "2.0.0"
+        versionCode = 16
+        versionName = "2.0.1"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -95,4 +95,5 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("dev.chrisbanes.haze:haze:1.5.2")
 }

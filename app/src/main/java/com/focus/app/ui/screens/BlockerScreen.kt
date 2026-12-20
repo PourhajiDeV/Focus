@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import com.focus.app.ui.theme.ParallaxSectionHeader
 import com.focus.app.ui.theme.glassFillColor
 import com.focus.app.ui.theme.glassSpecularBorder
+import com.focus.app.ui.theme.realGlassBlur
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -257,10 +258,12 @@ fun BlockerScreen(
                 val secondary = MaterialTheme.colorScheme.secondary
                 val errorColor = MaterialTheme.colorScheme.error
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .realGlassBlur(shape = RoundedCornerShape(26.dp), blurRadius = 28.dp),
                     shape = RoundedCornerShape(26.dp),
-                    color = glassFillColor(),
-                    border = glassSpecularBorder(accent = primary, width = 1.dp, emphasis = 1.15f)
+                    color = Color.Transparent,
+                    border = glassSpecularBorder(accent = primary, width = 1.05.dp, emphasis = 1.25f)
                 ) {
                     Box(
                         modifier = Modifier
@@ -362,11 +365,11 @@ fun BlockerScreen(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
+                        .realGlassBlur(shape = RoundedCornerShape(22.dp), blurRadius = 24.dp)
                         .clickable { showHideGuide = true },
                     shape = RoundedCornerShape(22.dp),
-                    color = glassFillColor(0.62f),
-                    border = glassSpecularBorder(accent = primary, width = 0.95.dp, emphasis = 1.05f)
+                    color = Color.Transparent,
+                    border = glassSpecularBorder(accent = primary, width = 0.95.dp, emphasis = 1.15f)
                 ) {
                     Row(
                         modifier = Modifier.padding(14.dp),
@@ -467,9 +470,11 @@ fun BlockerScreen(
             if (rules.isEmpty()) {
                 item {
                     Surface(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .realGlassBlur(shape = RoundedCornerShape(26.dp), blurRadius = 26.dp),
                         shape = RoundedCornerShape(26.dp),
-                        color = glassFillColor(),
+                        color = Color.Transparent,
                         border = glassSpecularBorder()
                     ) {
                         Column(
@@ -738,13 +743,15 @@ private fun BlockRuleCard(
     }
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .realGlassBlur(shape = RoundedCornerShape(24.dp), blurRadius = 26.dp),
         shape = RoundedCornerShape(24.dp),
-        color = glassFillColor(),
+        color = Color.Transparent,
         border = glassSpecularBorder(
             accent = if (rule.isEnabled) statusColor else null,
-            width = 0.95.dp,
-            emphasis = if (rule.isEnabled) 1.05f else 0.7f
+            width = 1.dp,
+            emphasis = if (rule.isEnabled) 1.15f else 0.75f
         )
     ) {
         Column(

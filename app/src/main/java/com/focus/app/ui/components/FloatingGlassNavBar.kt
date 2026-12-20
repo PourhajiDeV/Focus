@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.ui.theme.LocalResolvedThemeSpec
 import com.focus.app.ui.theme.glassSpecularBorder
+import com.focus.app.ui.theme.realGlassBlur
+import dev.chrisbanes.haze.HazeState
 
 data class GlassNavDestination(
     val label: String,
@@ -63,22 +65,17 @@ fun FloatingGlassNavBar(
     destinations: List<GlassNavDestination>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
+    hazeState: HazeState,
     modifier: Modifier = Modifier
 ) {
     val spec = LocalResolvedThemeSpec.current
     val cs = MaterialTheme.colorScheme
     val view = LocalView.current
 
-    val pillFill = if (spec.isDark) {
-        Color(0xFF0A1D24).copy(alpha = 0.78f)
-    } else {
-        Color.White.copy(alpha = 0.80f)
-    }
-
     val topSheen = if (spec.isDark) {
-        Color.White.copy(alpha = 0.11f)
+        Color.White.copy(alpha = 0.16f)
     } else {
-        Color.White.copy(alpha = 0.75f)
+        Color.White.copy(alpha = 0.72f)
     }
 
     Box(
@@ -91,11 +88,18 @@ fun FloatingGlassNavBar(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(66.dp),
+                .height(66.dp)
+                .realGlassBlur(
+                    shape = CircleShape,
+                    blurRadius = 30.dp,
+                    tintAlpha = if (spec.isDark) 0.48f else 0.56f,
+                    noiseFactor = 0.05f,
+                    hazeStateOverride = hazeState
+                ),
             shape = CircleShape,
-            color = pillFill,
-            border = glassSpecularBorder(width = 1.dp, emphasis = 1.1f),
-            shadowElevation = if (spec.isDark) 10.dp else 12.dp
+            color = Color.Transparent,
+            border = glassSpecularBorder(width = 1.05.dp, emphasis = 1.25f),
+            shadowElevation = if (spec.isDark) 12.dp else 14.dp
         ) {
             BoxWithConstraints(
                 modifier = Modifier

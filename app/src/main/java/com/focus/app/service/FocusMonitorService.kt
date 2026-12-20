@@ -209,6 +209,8 @@ class FocusMonitorService : Service() {
                 repository.finishActiveSession(SessionStatus.CANCELLED, reason)
                 restoreDndIfNeeded()
                 FocusWidgetProvider.refreshAllWidgets(this)
+                isMonitoring = false
+                handler.removeCallbacks(monitorRunnable)
                 transitionToBlockerOrStop()
             }
         }
@@ -224,12 +226,11 @@ class FocusMonitorService : Service() {
     }
 
     private fun startLoop() {
-        if (!isMonitoring) {
-            isMonitoring = true
-            lastCountdownTickSecond = -1L
-            handler.removeCallbacks(monitorRunnable)
-            handler.post(monitorRunnable)
-        }
+        isMonitoring = true
+        lastCountdownTickSecond = -1L
+        lastBlockerNotifCount = -1
+        handler.removeCallbacks(monitorRunnable)
+        handler.post(monitorRunnable)
     }
 
     private fun stopFocusMonitoring() {
@@ -240,6 +241,8 @@ class FocusMonitorService : Service() {
     }
 
     private fun transitionToBlockerOrStop() {
+        isMonitoring = false
+        handler.removeCallbacks(monitorRunnable)
         if (repository.hasEnabledBlockRules()) {
             val count = repository.blockRules.value.count { it.isEnabled }
             lastBlockerNotifCount = count
@@ -304,6 +307,8 @@ class FocusMonitorService : Service() {
         val savedSession = repository.finishActiveSession(SessionStatus.COMPLETED)
         restoreDndIfNeeded()
         FocusWidgetProvider.refreshAllWidgets(this)
+        isMonitoring = false
+        handler.removeCallbacks(monitorRunnable)
         if (savedSession != null) {
             val ringIntent = Intent(this, AlarmRingService::class.java).apply {
                 action = AlarmRingService.ACTION_START_ALARM_RING

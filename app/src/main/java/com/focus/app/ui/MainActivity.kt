@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +50,8 @@ import com.focus.app.ui.theme.AmbientGlassBackdrop
 import com.focus.app.ui.theme.FocusTheme
 import com.focus.app.ui.theme.LocalStrings
 import com.focus.app.util.PermissionsHelper
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 
 class MainActivity : ComponentActivity() {
 
@@ -161,9 +164,14 @@ private fun MainShell(
     }
     val updateState by viewModel.updateState.collectAsState()
     val showHeartRain by viewModel.showHeartRain.collectAsState()
+    val navHazeState = remember { HazeState() }
 
-    AmbientGlassBackdrop {
-        Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        AmbientGlassBackdrop(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = navHazeState)
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -195,19 +203,20 @@ private fun MainShell(
                     }
                 }
             }
+        }
 
-            FloatingGlassNavBar(
-                destinations = destinations,
-                selectedIndex = selectedTab,
-                onSelect = { selectedTab = it },
-                modifier = Modifier.align(Alignment.BottomCenter)
+        FloatingGlassNavBar(
+            destinations = destinations,
+            selectedIndex = selectedTab,
+            onSelect = { selectedTab = it },
+            hazeState = navHazeState,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+
+        if (showHeartRain) {
+            HeartRainOverlay(
+                onFinished = { viewModel.dismissHeartRain() }
             )
-
-            if (showHeartRain) {
-                HeartRainOverlay(
-                    onFinished = { viewModel.dismissHeartRain() }
-                )
-            }
         }
     }
 
