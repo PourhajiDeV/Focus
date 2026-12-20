@@ -41,6 +41,7 @@ import com.focus.app.ui.components.FloatingGlassNavBar
 import com.focus.app.ui.components.GlassNavDestination
 import com.focus.app.ui.components.HeartRainOverlay
 import com.focus.app.ui.components.UpdateStatusDialog
+import com.focus.app.ui.components.YaldaSpecialPopup
 import com.focus.app.ui.screens.AlarmsScreen
 import com.focus.app.ui.screens.BlockerScreen
 import com.focus.app.ui.screens.HistoryScreen
@@ -50,6 +51,9 @@ import com.focus.app.ui.theme.AmbientGlassBackdrop
 import com.focus.app.ui.theme.FocusTheme
 import com.focus.app.ui.theme.LocalStrings
 import com.focus.app.util.PermissionsHelper
+import com.focus.app.util.YaldaHelper
+import com.focus.app.util.YaldaPhase
+import androidx.compose.runtime.mutableStateOf
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 
@@ -162,9 +166,27 @@ private fun MainShell(
             onConsumePendingTab()
         }
     }
+    val prefs by viewModel.preferences.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
     val showHeartRain by viewModel.showHeartRain.collectAsState()
+    var showYaldaPopup by remember { mutableStateOf(false) }
     val navHazeState = remember { HazeState() }
+
+    // Auto-open the special Yalda voice & gift popup once during Yalda night ONLY for unlocked special edition
+    LaunchedEffect(prefs.specialEditionUnlocked, prefs.yaldaPopupShown) {
+        if (prefs.specialEditionUnlocked && !prefs.yaldaPopupShown) {
+            val phase = YaldaHelper.currentPhase()
+            if (phase == YaldaPhase.COUNTDOWN) {
+                val waitMs = YaldaHelper.millisUntilStart()
+                if (waitMs in 1..172_800_000L) {
+                    kotlinx.coroutines.delay(waitMs + 250L)
+                }
+            }
+            if (YaldaHelper.currentPhase() == YaldaPhase.ACTIVE) {
+                showYaldaPopup = true
+            }
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         AmbientGlassBackdrop(
@@ -188,7 +210,12 @@ private fun MainShell(
                     when (tab) {
                         0 -> TimerScreen(
                             viewModel = viewModel,
-                            onOpenSettings = { selectedTab = 4 }
+                            onOpenSettings = { selectedTab = 4 },
+                            onOpenYaldaPopup = {
+                                if (prefs.specialEditionUnlocked) {
+                                    showYaldaPopup = true
+                                }
+                            }
                         )
                         1 -> BlockerScreen(
                             viewModel = viewModel,
@@ -228,4 +255,15 @@ private fun MainShell(
         onBrowserUpdate = { release -> viewModel.openReleaseDownload(release) },
         onDismiss = { viewModel.dismissUpdateDialog() }
     )
+
+    if (showYaldaPopup && prefs.specialEditionUnlocked) {
+        YaldaSpecialPopup(
+            selectedGiftChoice = prefs.yaldaGiftChoice,
+            onSelectGiftChoice = { choice -> viewModel.setYaldaGiftChoice(choice) },
+            onDismiss = {
+                showYaldaPopup = false
+                viewModel.markYaldaPopupShown()
+            }
+        )
+    }
 }

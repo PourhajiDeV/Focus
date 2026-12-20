@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.focus.app.R
 import com.focus.app.data.AppThemeMode
+import com.focus.app.util.YaldaHelper
+import com.focus.app.util.YaldaPhase
 import kotlinx.coroutines.delay
 import java.util.Calendar
 
@@ -353,6 +355,40 @@ private fun buildFocusTypography(isPersian: Boolean): Typography {
     )
 }
 
+// Special Yalda Night Theme (Active 2026-12-21 21:00 -> 2026-12-22 06:00 Iran Time)
+// Deep velvet pomegranate canvas with ruby crimson, watermelon emerald & candlelight gold
+private val YaldaScheme = darkColorScheme(
+    primary = Color(0xFFF04862),       // Luminous pomegranate ruby
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFF4A1220),
+    onPrimaryContainer = Color(0xFFFFD6DF),
+    secondary = Color(0xFF22B889),     // Crisp emerald leaf
+    onSecondary = Color(0xFF032319),
+    secondaryContainer = Color(0xFF0F3528),
+    onSecondaryContainer = Color(0xFFC2F5E4),
+    tertiary = Color(0xFFF5C451),      // Warm Yalda candlelight gold
+    onTertiary = Color(0xFF2E2000),
+    background = Color(0xFF14070B),    // Deep pomegranate velvet night
+    onBackground = Color(0xFFFFF2F4),
+    surface = Color(0xFF210C13),
+    onSurface = Color(0xFFFFF2F4),
+    surfaceVariant = Color(0xFF33141E),
+    onSurfaceVariant = Color(0xFFD6A8B3),
+    outline = Color(0xFF5A2434),
+    error = Color(0xFFFF6B81),
+    onError = Color(0xFF2D050D)
+)
+
+val YaldaThemeSpec = ThemeSpec(
+    mode = AppThemeMode.NIGHT,
+    colorScheme = YaldaScheme,
+    isDark = true,
+    icon = Icons.Rounded.NightsStay,
+    timeRange = "21:00 - 06:00",
+    enName = "Yalda Night",
+    faName = "شب یلدا"
+)
+
 @Composable
 fun FocusTheme(
     themeMode: AppThemeMode = AppThemeMode.AUTO,
@@ -362,18 +398,23 @@ fun FocusTheme(
     var effectiveMode by remember(themeMode) {
         mutableStateOf(resolveEffectiveThemeMode(themeMode))
     }
+    var yaldaActive by remember {
+        mutableStateOf(YaldaHelper.currentPhase() == YaldaPhase.ACTIVE)
+    }
 
     LaunchedEffect(themeMode) {
         effectiveMode = resolveEffectiveThemeMode(themeMode)
-        if (themeMode == AppThemeMode.AUTO) {
-            while (true) {
-                delay(30_000L)
+        yaldaActive = YaldaHelper.currentPhase() == YaldaPhase.ACTIVE
+        while (true) {
+            delay(15_000L)
+            if (themeMode == AppThemeMode.AUTO) {
                 effectiveMode = resolveEffectiveThemeMode(AppThemeMode.AUTO)
             }
+            yaldaActive = YaldaHelper.currentPhase() == YaldaPhase.ACTIVE
         }
     }
 
-    val spec = themeSpecFor(effectiveMode)
+    val spec = if (yaldaActive) YaldaThemeSpec else themeSpecFor(effectiveMode)
     val strings = if (isPersian) PersianStrings else EnglishStrings
     val direction = if (isPersian) LayoutDirection.Rtl else LayoutDirection.Ltr
     val typography = buildFocusTypography(isPersian)

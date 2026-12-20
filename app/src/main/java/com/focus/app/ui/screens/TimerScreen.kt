@@ -99,6 +99,7 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.focus.app.data.SessionStatus
 import com.focus.app.ui.FocusViewModel
+import com.focus.app.ui.components.YaldaTopBanner
 import com.focus.app.ui.theme.GlassPillButton
 import com.focus.app.ui.theme.LocalStrings
 import com.focus.app.ui.theme.glassFillColor
@@ -128,7 +129,8 @@ private data class DurationPreset(
 @Composable
 fun TimerScreen(
     viewModel: FocusViewModel,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenYaldaPopup: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val strings = LocalStrings.current
@@ -290,6 +292,12 @@ fun TimerScreen(
                         }
                     }
                 }
+
+                // Compact Yalda Countdown / Greeting Banner (auto-hides after Dec 22 06:00 IRST)
+                YaldaTopBanner(
+                    specialUnlocked = prefs.specialEditionUnlocked,
+                    onOpenSpecialPopup = onOpenYaldaPopup
+                )
 
                 // Compact Daily Goal Progress Strip (tappable to customize daily goal)
                 val goalProgress = (stats.todayMinutes.toFloat() / prefs.dailyGoalMinutes.toFloat())

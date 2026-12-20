@@ -70,8 +70,8 @@ object AppUpdateManager {
                 @Suppress("DEPRECATION")
                 pm.getPackageInfo(context.packageName, 0)
             }
-            info.versionName ?: "2.0.2"
-        }.getOrDefault("2.0.2")
+            info.versionName ?: "2.1.0"
+        }.getOrDefault("2.1.0")
     }
 
     suspend fun checkForUpdate(context: Context): UpdateCheckResult = withContext(Dispatchers.IO) {

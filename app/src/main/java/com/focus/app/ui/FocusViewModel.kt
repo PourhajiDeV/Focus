@@ -240,6 +240,15 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         repository.updatePreferences { it.copy(specialEditionUnlocked = false) }
     }
 
+    fun setYaldaGiftChoice(choice: Int) {
+        val safe = if (choice == 2) 2 else 1
+        repository.updatePreferences { it.copy(yaldaGiftChoice = safe) }
+    }
+
+    fun markYaldaPopupShown() {
+        repository.updatePreferences { it.copy(yaldaPopupShown = true) }
+    }
+
     private fun normalizeDigits(input: String): String {
         val sb = StringBuilder(input.length)
         for (ch in input) {
