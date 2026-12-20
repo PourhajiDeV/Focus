@@ -96,7 +96,10 @@ import com.focus.app.ui.components.GlitchSecretUnlockOverlay
 import com.focus.app.ui.theme.AllDayThemeSpecs
 import com.focus.app.ui.theme.LocalResolvedThemeSpec
 import com.focus.app.ui.theme.LocalStrings
+import com.focus.app.ui.theme.ParallaxSectionHeader
 import com.focus.app.ui.theme.ThemeSpec
+import com.focus.app.ui.theme.glassFillColor
+import com.focus.app.ui.theme.glassSpecularBorder
 import com.focus.app.util.PermissionsHelper
 
 @Composable
@@ -111,6 +114,8 @@ fun SettingsScreen(
     val updateState by viewModel.updateState.collectAsState()
     var showAllowedAppsDialog by remember { mutableStateOf(false) }
 
+    val scrollState = rememberScrollState()
+
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
@@ -119,23 +124,22 @@ fun SettingsScreen(
             modifier = Modifier
                 .widthIn(max = 560.dp)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 16.dp),
+                .verticalScroll(scrollState)
+                .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 114.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = strings.settingsTitle,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+            ParallaxSectionHeader(
+                title = strings.settingsTitle,
+                subtitle = if (strings.isPersian) "ظاهر شیشه‌ای، زبان، دسترسی‌ها و درباره سازنده" else "Liquid Glass theme, language, permissions & about",
+                scrollOffsetProvider = { scrollState.value.toFloat() }
             )
 
             // Appearance & Defaults
-            Card(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                shape = RoundedCornerShape(26.dp),
+                color = glassFillColor(),
+                border = glassSpecularBorder()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -190,10 +194,11 @@ fun SettingsScreen(
             )
 
             // Optional Extra Allowed Apps Card
-            Card(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                shape = RoundedCornerShape(26.dp),
+                color = glassFillColor(),
+                border = glassSpecularBorder()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -273,10 +278,11 @@ fun SettingsScreen(
             }
 
             // Required & Huawei Permissions
-            Card(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                shape = RoundedCornerShape(26.dp),
+                color = glassFillColor(),
+                border = glassSpecularBorder()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -354,10 +360,11 @@ fun SettingsScreen(
             }
 
             // App Updates (User-Initiated GitHub Releases Check)
-            Card(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                shape = RoundedCornerShape(26.dp),
+                color = glassFillColor(),
+                border = glassSpecularBorder(accent = MaterialTheme.colorScheme.primary)
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -462,12 +469,11 @@ fun SettingsScreen(
             }
 
             // Offline Privacy Card
-            Card(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                )
+                shape = RoundedCornerShape(24.dp),
+                color = glassFillColor(0.60f),
+                border = glassSpecularBorder(accent = MaterialTheme.colorScheme.primary, emphasis = 1.05f)
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
@@ -533,10 +539,11 @@ private fun ThemeGalleryCard(
     val isAuto = selectedMode == AppThemeMode.AUTO
     val activeName = if (strings.isPersian) resolvedSpec.faName else resolvedSpec.enName
 
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        shape = RoundedCornerShape(26.dp),
+        color = glassFillColor(),
+        border = glassSpecularBorder(accent = MaterialTheme.colorScheme.primary, emphasis = 1.05f)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -703,9 +710,9 @@ private fun AboutCreatorCard(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, primary.copy(alpha = 0.28f))
+        shape = RoundedCornerShape(28.dp),
+        color = glassFillColor(0.62f),
+        border = glassSpecularBorder(accent = primary, width = 1.dp, emphasis = 1.15f)
     ) {
         Column(
             modifier = Modifier

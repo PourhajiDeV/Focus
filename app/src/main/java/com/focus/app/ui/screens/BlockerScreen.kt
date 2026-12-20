@@ -26,6 +26,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.focus.app.ui.theme.ParallaxSectionHeader
+import com.focus.app.ui.theme.glassFillColor
+import com.focus.app.ui.theme.glassSpecularBorder
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -147,17 +151,20 @@ fun BlockerScreen(
         }
     }
 
+    val listState = rememberLazyListState()
+
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
                     editingRule = null
                     showEditor = true
                 },
+                modifier = Modifier.padding(bottom = 86.dp),
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp)
+                shape = CircleShape
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Add,
@@ -168,6 +175,7 @@ fun BlockerScreen(
         }
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
@@ -175,29 +183,24 @@ fun BlockerScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 14.dp,
-                bottom = 96.dp
+                bottom = 114.dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Header
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = if (isPersian) "محدودیت هفتگی برنامه‌ها" else "Weekly App Blocker",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = if (isPersian) {
-                            "هر بازی یا اپی که می‌خوای فقط روزهای مشخص باز باشه — حتی خارج از تایم تمرکز."
-                        } else {
-                            "Keep games & distracting apps locked to chosen days and hours — even outside focus sessions."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                ParallaxSectionHeader(
+                    title = if (isPersian) "محدودیت هفتگی برنامه‌ها" else "Weekly App Blocker",
+                    subtitle = if (isPersian) {
+                        "هر بازی یا اپی که می‌خوای فقط روزهای مشخص باز باشه — حتی خارج از تایم تمرکز."
+                    } else {
+                        "Keep games & distracting apps locked to chosen days and hours — even outside focus sessions."
+                    },
+                    scrollOffsetProvider = {
+                        if (listState.firstVisibleItemIndex > 0) 240f
+                        else listState.firstVisibleItemScrollOffset.toFloat()
+                    }
+                )
             }
 
             if (!permissionsReady) {
@@ -255,14 +258,9 @@ fun BlockerScreen(
                 val errorColor = MaterialTheme.colorScheme.error
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(
-                        1.dp,
-                        Brush.horizontalGradient(
-                            listOf(primary.copy(alpha = 0.45f), secondary.copy(alpha = 0.35f))
-                        )
-                    )
+                    shape = RoundedCornerShape(26.dp),
+                    color = glassFillColor(),
+                    border = glassSpecularBorder(accent = primary, width = 1.dp, emphasis = 1.15f)
                 ) {
                     Box(
                         modifier = Modifier
@@ -364,11 +362,11 @@ fun BlockerScreen(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(22.dp))
                         .clickable { showHideGuide = true },
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                    border = BorderStroke(1.dp, primary.copy(alpha = 0.28f))
+                    shape = RoundedCornerShape(22.dp),
+                    color = glassFillColor(0.62f),
+                    border = glassSpecularBorder(accent = primary, width = 0.95.dp, emphasis = 1.05f)
                 ) {
                     Row(
                         modifier = Modifier.padding(14.dp),
@@ -468,13 +466,11 @@ fun BlockerScreen(
 
             if (rules.isEmpty()) {
                 item {
-                    Card(
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                        shape = RoundedCornerShape(26.dp),
+                        color = glassFillColor(),
+                        border = glassSpecularBorder()
                     ) {
                         Column(
                             modifier = Modifier
@@ -741,13 +737,14 @@ private fun BlockRuleCard(
         listOf("M" to 0, "T" to 1, "W" to 2, "T" to 3, "F" to 4, "S" to 5, "S" to 6)
     }
 
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(
-            width = 1.dp,
-            color = statusColor.copy(alpha = if (rule.isEnabled) 0.34f else 0.16f)
+        shape = RoundedCornerShape(24.dp),
+        color = glassFillColor(),
+        border = glassSpecularBorder(
+            accent = if (rule.isEnabled) statusColor else null,
+            width = 0.95.dp,
+            emphasis = if (rule.isEnabled) 1.05f else 0.7f
         )
     ) {
         Column(

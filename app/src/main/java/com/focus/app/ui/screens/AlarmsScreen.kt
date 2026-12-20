@@ -21,9 +21,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.focus.app.ui.theme.ParallaxSectionHeader
+import com.focus.app.ui.theme.glassFillColor
+import com.focus.app.ui.theme.glassSpecularBorder
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -81,9 +85,10 @@ fun AlarmsScreen(viewModel: FocusViewModel) {
     val alarms by viewModel.alarms.collectAsState()
     var editingAlarm by remember { mutableStateOf<FocusAlarm?>(null) }
     var showEditor by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
@@ -96,6 +101,8 @@ fun AlarmsScreen(viewModel: FocusViewModel) {
                     )
                     showEditor = true
                 },
+                modifier = Modifier.padding(bottom = 86.dp),
+                shape = CircleShape,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
@@ -116,17 +123,15 @@ fun AlarmsScreen(viewModel: FocusViewModel) {
                 modifier = Modifier
                     .widthIn(max = 560.dp)
                     .fillMaxSize()
-                    .padding(horizontal = 18.dp, vertical = 16.dp)
+                    .padding(horizontal = 18.dp, vertical = 14.dp)
             ) {
-            Text(
-                text = strings.focusAlarmsTitle,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                text = strings.focusAlarmsSubtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            ParallaxSectionHeader(
+                title = strings.focusAlarmsTitle,
+                subtitle = strings.focusAlarmsSubtitle,
+                scrollOffsetProvider = {
+                    if (listState.firstVisibleItemIndex > 0) 240f
+                    else listState.firstVisibleItemScrollOffset.toFloat()
+                }
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -167,6 +172,7 @@ fun AlarmsScreen(viewModel: FocusViewModel) {
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(alarms, key = { it.id }) { alarm ->
@@ -184,7 +190,7 @@ fun AlarmsScreen(viewModel: FocusViewModel) {
                             }
                         )
                     }
-                    item { Spacer(modifier = Modifier.height(72.dp)) }
+                    item { Spacer(modifier = Modifier.height(112.dp)) }
                 }
             }
             }
@@ -213,14 +219,15 @@ private fun AlarmCard(
     val strings = LocalStrings.current
     val activeAlpha = if (alarm.isEnabled) 1f else 0.55f
 
-    Card(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(26.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+        shape = RoundedCornerShape(26.dp),
+        color = glassFillColor(),
+        border = glassSpecularBorder(
+            accent = if (alarm.isEnabled) MaterialTheme.colorScheme.primary else null
         )
     ) {
         Row(

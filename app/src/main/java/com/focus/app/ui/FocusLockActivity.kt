@@ -100,8 +100,11 @@ import com.focus.app.FocusApplication
 import com.focus.app.data.ActiveSessionState
 import com.focus.app.data.SessionPhase
 import com.focus.app.service.FocusMonitorService
+import com.focus.app.ui.theme.AmbientGlassBackdrop
 import com.focus.app.ui.theme.FocusTheme
 import com.focus.app.ui.theme.LocalStrings
+import com.focus.app.ui.theme.glassFillColor
+import com.focus.app.ui.theme.glassSpecularBorder
 import com.focus.app.util.AllowedAppsHelper
 import com.focus.app.util.TimeFormatters
 import kotlinx.coroutines.delay
@@ -245,10 +248,7 @@ private fun FocusLockScreen(
     val secondary = MaterialTheme.colorScheme.secondary
     val track = MaterialTheme.colorScheme.surfaceVariant
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
+    AmbientGlassBackdrop {
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
@@ -277,8 +277,9 @@ private fun FocusLockScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(24.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                                shape = CircleShape,
+                                color = glassFillColor(0.62f),
+                                border = glassSpecularBorder(accent = primary, emphasis = 1.05f)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -420,12 +421,9 @@ private fun FocusLockScreen(
                             // Clear Sound & Video Control Card
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
-                                )
+                                shape = RoundedCornerShape(24.dp),
+                                color = glassFillColor(),
+                                border = glassSpecularBorder(accent = primary)
                             ) {
                                 Column(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),

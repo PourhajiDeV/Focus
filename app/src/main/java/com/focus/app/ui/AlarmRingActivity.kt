@@ -64,8 +64,11 @@ import com.focus.app.FocusApplication
 import com.focus.app.alarm.FocusAlarmScheduler
 import com.focus.app.service.AlarmRingService
 import com.focus.app.service.FocusMonitorService
+import com.focus.app.ui.theme.AmbientGlassBackdrop
 import com.focus.app.ui.theme.FocusTheme
 import com.focus.app.ui.theme.LocalStrings
+import com.focus.app.ui.theme.glassFillColor
+import com.focus.app.ui.theme.glassSpecularBorder
 import com.focus.app.util.ShareCardGenerator
 
 class AlarmRingActivity : ComponentActivity() {
@@ -207,10 +210,7 @@ private fun AlarmRingScreen(
 
     val primary = MaterialTheme.colorScheme.primary
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
+    AmbientGlassBackdrop {
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center

@@ -10,22 +10,21 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,10 +32,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.focus.app.ui.components.FloatingGlassNavBar
+import com.focus.app.ui.components.GlassNavDestination
 import com.focus.app.ui.components.HeartRainOverlay
 import com.focus.app.ui.components.UpdateStatusDialog
 import com.focus.app.ui.screens.AlarmsScreen
@@ -44,14 +45,10 @@ import com.focus.app.ui.screens.BlockerScreen
 import com.focus.app.ui.screens.HistoryScreen
 import com.focus.app.ui.screens.SettingsScreen
 import com.focus.app.ui.screens.TimerScreen
+import com.focus.app.ui.theme.AmbientGlassBackdrop
 import com.focus.app.ui.theme.FocusTheme
 import com.focus.app.ui.theme.LocalStrings
 import com.focus.app.util.PermissionsHelper
-
-private data class NavDestination(
-    val label: String,
-    val icon: ImageVector
-)
 
 class MainActivity : ComponentActivity() {
 
@@ -148,11 +145,11 @@ private fun MainShell(
 ) {
     val strings = LocalStrings.current
     val destinations = listOf(
-        NavDestination(strings.navFocus, Icons.Rounded.CenterFocusStrong),
-        NavDestination(strings.navBlocker, Icons.Rounded.Block),
-        NavDestination(strings.navAlarms, Icons.Rounded.Alarm),
-        NavDestination(strings.navHistory, Icons.Rounded.History),
-        NavDestination(strings.navSettings, Icons.Rounded.Tune)
+        GlassNavDestination(strings.navFocus, Icons.Rounded.CenterFocusStrong),
+        GlassNavDestination(strings.navBlocker, Icons.Rounded.Block),
+        GlassNavDestination(strings.navAlarms, Icons.Rounded.Alarm),
+        GlassNavDestination(strings.navHistory, Icons.Rounded.History),
+        GlassNavDestination(strings.navSettings, Icons.Rounded.Tune)
     )
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
@@ -165,73 +162,54 @@ private fun MainShell(
     val updateState by viewModel.updateState.collectAsState()
     val showHeartRain by viewModel.showHeartRain.collectAsState()
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface
+    AmbientGlassBackdrop {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
             ) {
-                destinations.forEachIndexed { index, dest ->
-                    NavigationBarItem(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        icon = {
-                            Icon(
-                                imageVector = dest.icon,
-                                contentDescription = dest.label
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = dest.label,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primary,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                AnimatedContent(
+                    targetState = selectedTab,
+                    transitionSpec = {
+                        fadeIn(animationSpec = tween(180)) togetherWith
+                            fadeOut(animationSpec = tween(140))
+                    },
+                    label = "tabTransition"
+                ) { tab ->
+                    when (tab) {
+                        0 -> TimerScreen(
+                            viewModel = viewModel,
+                            onOpenSettings = { selectedTab = 4 }
                         )
-                    )
+                        1 -> BlockerScreen(
+                            viewModel = viewModel,
+                            onOpenSettings = { selectedTab = 4 }
+                        )
+                        2 -> AlarmsScreen(viewModel = viewModel)
+                        3 -> HistoryScreen(viewModel = viewModel)
+                        4 -> SettingsScreen(
+                            viewModel = viewModel,
+                            onRequestNotificationPermission = onRequestNotificationPermission
+                        )
+                    }
                 }
             }
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            when (selectedTab) {
-                0 -> TimerScreen(
-                    viewModel = viewModel,
-                    onOpenSettings = { selectedTab = 4 }
-                )
-                1 -> BlockerScreen(
-                    viewModel = viewModel,
-                    onOpenSettings = { selectedTab = 4 }
-                )
-                2 -> AlarmsScreen(viewModel = viewModel)
-                3 -> HistoryScreen(viewModel = viewModel)
-                4 -> SettingsScreen(
-                    viewModel = viewModel,
-                    onRequestNotificationPermission = onRequestNotificationPermission
+
+            FloatingGlassNavBar(
+                destinations = destinations,
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+
+            if (showHeartRain) {
+                HeartRainOverlay(
+                    onFinished = { viewModel.dismissHeartRain() }
                 )
             }
         }
     }
-
-    if (showHeartRain) {
-        HeartRainOverlay(
-            onFinished = { viewModel.dismissHeartRain() }
-        )
-    }
-}
 
     UpdateStatusDialog(
         state = updateState,

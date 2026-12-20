@@ -58,8 +58,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.focus.app.FocusApplication
+import com.focus.app.ui.theme.AmbientGlassBackdrop
 import com.focus.app.ui.theme.FocusTheme
+import com.focus.app.ui.theme.GlassPillButton
 import com.focus.app.ui.theme.LocalStrings
+import com.focus.app.ui.theme.glassFillColor
+import com.focus.app.ui.theme.glassSpecularBorder
 import com.focus.app.util.AppBlockHelper
 
 class AppBlockedActivity : ComponentActivity() {
@@ -174,30 +178,21 @@ private fun AppBlockedScreen(
         label = "scale"
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                        MaterialTheme.colorScheme.background
-                    )
-                )
-            )
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Surface(
+    AmbientGlassBackdrop {
+        Box(
             modifier = Modifier
-                .widthIn(max = 400.dp)
-                .fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.2.dp, errorColor.copy(alpha = 0.35f)),
-            tonalElevation = 4.dp
+                .fillMaxSize()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
         ) {
+            Surface(
+                modifier = Modifier
+                    .widthIn(max = 400.dp)
+                    .fillMaxWidth(),
+                shape = RoundedCornerShape(30.dp),
+                color = glassFillColor(0.66f),
+                border = glassSpecularBorder(accent = errorColor, width = 1.dp, emphasis = 1.15f)
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -350,47 +345,24 @@ private fun AppBlockedScreen(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                Button(
+                GlassPillButton(
+                    text = if (strings.isPersian) "برگشت به صفحه اصلی" else "Back to Home",
+                    icon = Icons.Rounded.Home,
                     onClick = onGoHome,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Home,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (strings.isPersian) "برگشت به صفحه اصلی" else "Back to Home",
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 50.dp
+                )
 
-                OutlinedButton(
+                GlassPillButton(
+                    text = if (strings.isPersian) "مدیریت محدودیت‌ها" else "Manage Rules",
+                    icon = Icons.Rounded.Tune,
                     onClick = onOpenFocus,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Tune,
-                        contentDescription = null,
-                        modifier = Modifier.size(17.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (strings.isPersian) "مدیریت محدودیت‌ها" else "Manage Rules"
-                    )
-                }
+                    isPrimary = false,
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 46.dp
+                )
             }
         }
+    }
     }
 }

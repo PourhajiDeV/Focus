@@ -19,6 +19,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.focus.app.ui.theme.ParallaxSectionHeader
+import com.focus.app.ui.theme.glassFillColor
+import com.focus.app.ui.theme.glassSpecularBorder
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -93,67 +97,55 @@ fun HistoryScreen(viewModel: FocusViewModel) {
         }
     }
 
+    val listState = rememberLazyListState()
+
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .widthIn(max = 560.dp)
                 .fillMaxSize()
                 .padding(horizontal = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(vertical = 16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(top = 14.dp, bottom = 114.dp)
         ) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = strings.focusHistoryTitle,
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = strings.savedLocallySubtitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                ParallaxSectionHeader(
+                    title = strings.focusHistoryTitle,
+                    subtitle = strings.savedLocallySubtitle,
+                    scrollOffsetProvider = {
+                        if (listState.firstVisibleItemIndex > 0) 240f
+                        else listState.firstVisibleItemScrollOffset.toFloat()
+                    },
+                    trailing = {
+                        Button(
+                            onClick = {
+                                ShareCardGenerator.shareSummary(context, stats, strings.isPersian)
+                            },
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = strings.share,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = strings.share,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Button(
-                        onClick = {
-                            ShareCardGenerator.shareSummary(context, stats, strings.isPersian)
-                        },
-                        shape = RoundedCornerShape(18.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Share,
-                            contentDescription = strings.share,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = strings.share,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
+                )
             }
 
             // KPI Stats Grid
@@ -347,11 +339,11 @@ private fun WeeklyChartCard(
     val emptyBarColor = MaterialTheme.colorScheme.surfaceVariant
     val maxMinutes = (weeklyPoints.maxOfOrNull { it.minutes } ?: 0L).coerceAtLeast(30L)
 
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+        shape = RoundedCornerShape(26.dp),
+        color = glassFillColor(),
+        border = glassSpecularBorder(accent = primary, emphasis = 1.05f)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -481,10 +473,11 @@ private fun WeeklyChartCard(
 @Composable
 private fun TopicBreakdownCard(topics: List<TopicFocusStat>) {
     val strings = LocalStrings.current
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        shape = RoundedCornerShape(24.dp),
+        color = glassFillColor(),
+        border = glassSpecularBorder()
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -538,12 +531,11 @@ private fun StatTile(
     value: String,
     label: String
 ) {
-    Card(
+    Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
+        shape = RoundedCornerShape(22.dp),
+        color = glassFillColor(),
+        border = glassSpecularBorder(accent = MaterialTheme.colorScheme.primary, emphasis = 0.9f)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
@@ -599,12 +591,11 @@ private fun SessionCard(
         MaterialTheme.colorScheme.tertiary
     }
 
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
+        shape = RoundedCornerShape(22.dp),
+        color = glassFillColor(),
+        border = glassSpecularBorder(accent = statusColor, emphasis = 0.85f)
     ) {
         Row(
             modifier = Modifier

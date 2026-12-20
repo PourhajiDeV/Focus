@@ -105,48 +105,48 @@ private val SunriseScheme = lightColorScheme(
     onError = Color(0xFFFFFFFF)
 )
 
-// 3. Morning (صبح) 08:00 - 11:59 — Fresh Seafoam Turquoise daylight
+// 3. Morning (صبح) 08:00 - 11:59 — Fresh Aqua Splash & Persian Turquoise daylight
 private val MorningScheme = lightColorScheme(
-    primary = Color(0xFF0D9488),
+    primary = Color(0xFF0A9396),       // Persian Turquoise
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFF99F6E4),
-    onPrimaryContainer = Color(0xFF042F2E),
-    secondary = Color(0xFF0284C7),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFBAE6FD),
-    onSecondaryContainer = Color(0xFF082F49),
+    primaryContainer = Color(0xFFB4F3F6), // Aqua Splash mist
+    onPrimaryContainer = Color(0xFF032D31),
+    secondary = Color(0xFF1CC5D4),     // Aqua Splash
+    onSecondary = Color(0xFF03262B),
+    secondaryContainer = Color(0xFFD5F9FB),
+    onSecondaryContainer = Color(0xFF053137),
     tertiary = Color(0xFFD97706),
     onTertiary = Color(0xFFFFFFFF),
-    background = Color(0xFFF0FDFA),
-    onBackground = Color(0xFF042F2E),
+    background = Color(0xFFECF9FA),
+    onBackground = Color(0xFF062C30),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF042F2E),
-    surfaceVariant = Color(0xFFD8F7F2),
-    onSurfaceVariant = Color(0xFF3A6763),
-    outline = Color(0xFF81CFC6),
+    onSurface = Color(0xFF062C30),
+    surfaceVariant = Color(0xFFD7F2F4),
+    onSurfaceVariant = Color(0xFF39666A),
+    outline = Color(0xFF83CDD2),
     error = Color(0xFFE11D48),
     onError = Color(0xFFFFFFFF)
 )
 
-// 4. Noon (ظهر) 12:00 - 14:59 — Crisp sunlit azure & turquoise sky
+// 4. Noon (ظهر) 12:00 - 14:59 — Crisp sunlit Aqua Splash sky
 private val NoonScheme = lightColorScheme(
-    primary = Color(0xFF0891B2),
+    primary = Color(0xFF009FB2),       // Deep Aqua Splash
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFA5F3FC),
-    onPrimaryContainer = Color(0xFF083344),
-    secondary = Color(0xFF0D9488),
+    primaryContainer = Color(0xFFA7F1F8),
+    onPrimaryContainer = Color(0xFF032C33),
+    secondary = Color(0xFF0A9396),     // Persian Turquoise
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFCCFBF1),
-    onSecondaryContainer = Color(0xFF042F2E),
+    secondaryContainer = Color(0xFFCCFBF6),
+    onSecondaryContainer = Color(0xFF032B2E),
     tertiary = Color(0xFFD97706),
     onTertiary = Color(0xFFFFFFFF),
-    background = Color(0xFFF2FAFF),
-    onBackground = Color(0xFF082F49),
+    background = Color(0xFFEDF9FC),
+    onBackground = Color(0xFF062B37),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF082F49),
-    surfaceVariant = Color(0xFFDAF0FC),
-    onSurfaceVariant = Color(0xFF3A6178),
-    outline = Color(0xFF8CCAE8),
+    onSurface = Color(0xFF062B37),
+    surfaceVariant = Color(0xFFD6EEF5),
+    onSurfaceVariant = Color(0xFF37606F),
+    outline = Color(0xFF82C7DA),
     error = Color(0xFFE11D48),
     onError = Color(0xFFFFFFFF)
 )
@@ -220,48 +220,48 @@ private val TwilightScheme = darkColorScheme(
     onError = Color(0xFF2D060E)
 )
 
-// 8. Night (شب) 20:30 - 23:59 — Signature Midnight Turquoise
+// 8. Night (شب) 20:30 - 23:59 — Signature Aqua Splash & Persian Turquoise Glass
 private val NightScheme = darkColorScheme(
-    primary = Color(0xFF14E0D4),
-    onPrimary = Color(0xFF032023),
-    primaryContainer = Color(0xFF0E3D44),
-    onPrimaryContainer = Color(0xFFA5F3FC),
-    secondary = Color(0xFF5EEAD4),
-    onSecondary = Color(0xFF04272A),
-    secondaryContainer = Color(0xFF12353B),
-    onSecondaryContainer = Color(0xFFCCFBF1),
-    tertiary = Color(0xFFF59E0B),
+    primary = Color(0xFF2CE3EC),       // Aqua Splash (Color of the Year)
+    onPrimary = Color(0xFF022026),
+    primaryContainer = Color(0xFF0C424B),
+    onPrimaryContainer = Color(0xFFBFF8FB),
+    secondary = Color(0xFF18B9B3),     // Persian Turquoise
+    onSecondary = Color(0xFF032325),
+    secondaryContainer = Color(0xFF0F383F),
+    onSecondaryContainer = Color(0xFFCCFBF7),
+    tertiary = Color(0xFFF5B041),
     onTertiary = Color(0xFF2B1900),
-    background = Color(0xFF051114),
-    onBackground = Color(0xFFECFEFF),
-    surface = Color(0xFF0A1D22),
-    onSurface = Color(0xFFECFEFF),
-    surfaceVariant = Color(0xFF112C33),
-    onSurfaceVariant = Color(0xFF8FBEC4),
-    outline = Color(0xFF1E4952),
+    background = Color(0xFF041116),
+    onBackground = Color(0xFFE9FCFD),
+    surface = Color(0xFF0B1F26),
+    onSurface = Color(0xFFE9FCFD),
+    surfaceVariant = Color(0xFF122F38),
+    onSurfaceVariant = Color(0xFF90C2C9),
+    outline = Color(0xFF1F4E5A),
     error = Color(0xFFFB7185),
     onError = Color(0xFF2D060E)
 )
 
-// 9. Midnight (نیمه‌شب) 00:00 - 03:59 — Ultra-deep OLED black-teal for late-night study
+// 9. Midnight (نیمه‌شب) 00:00 - 03:59 — Ultra-deep OLED Lapis-Turquoise glass
 private val MidnightScheme = darkColorScheme(
-    primary = Color(0xFF2DD4BF),
-    onPrimary = Color(0xFF021E20),
-    primaryContainer = Color(0xFF0B2B30),
-    onPrimaryContainer = Color(0xFF99F6E4),
-    secondary = Color(0xFF38BDF8),
-    onSecondary = Color(0xFF021D2B),
-    secondaryContainer = Color(0xFF0D2330),
-    onSecondaryContainer = Color(0xFFBAE6FD),
-    tertiary = Color(0xFFF59E0B),
+    primary = Color(0xFF34E5EC),       // Soft Aqua Splash glow
+    onPrimary = Color(0xFF021E22),
+    primaryContainer = Color(0xFF0A2E35),
+    onPrimaryContainer = Color(0xFFAEF6FA),
+    secondary = Color(0xFF14B3AD),     // Persian Turquoise
+    onSecondary = Color(0xFF021E20),
+    secondaryContainer = Color(0xFF0C2730),
+    onSecondaryContainer = Color(0xFFBCEFF2),
+    tertiary = Color(0xFFF5B041),
     onTertiary = Color(0xFF2B1900),
-    background = Color(0xFF020608),
-    onBackground = Color(0xFFDFF8F8),
-    surface = Color(0xFF060E12),
-    onSurface = Color(0xFFDFF8F8),
-    surfaceVariant = Color(0xFF0B1A20),
-    onSurfaceVariant = Color(0xFF7FA8AE),
-    outline = Color(0xFF16333B),
+    background = Color(0xFF02070A),
+    onBackground = Color(0xFFE1F9FA),
+    surface = Color(0xFF071217),
+    onSurface = Color(0xFFE1F9FA),
+    surfaceVariant = Color(0xFF0D2028),
+    onSurfaceVariant = Color(0xFF81B0B7),
+    outline = Color(0xFF173842),
     error = Color(0xFFFB7185),
     onError = Color(0xFF2D060E)
 )

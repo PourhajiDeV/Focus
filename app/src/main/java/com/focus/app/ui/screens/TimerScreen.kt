@@ -98,7 +98,10 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.focus.app.data.SessionStatus
 import com.focus.app.ui.FocusViewModel
+import com.focus.app.ui.theme.GlassPillButton
 import com.focus.app.ui.theme.LocalStrings
+import com.focus.app.ui.theme.glassFillColor
+import com.focus.app.ui.theme.glassSpecularBorder
 import com.focus.app.util.ShareCardGenerator
 import com.focus.app.util.TimeFormatters
 import java.util.Calendar
@@ -214,7 +217,12 @@ fun TimerScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = if (isCompactWidth) 14.dp else 18.dp, vertical = 14.dp),
+                    .padding(
+                        start = if (isCompactWidth) 14.dp else 18.dp,
+                        end = if (isCompactWidth) 14.dp else 18.dp,
+                        top = 14.dp,
+                        bottom = 114.dp
+                    ),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -252,11 +260,11 @@ fun TimerScreen(
                     // Clean Language Switch Pill (FA / EN)
                     Surface(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(CircleShape)
                             .clickable { viewModel.setPersianLanguage(!prefs.isPersian) },
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        shape = CircleShape,
+                        color = glassFillColor(),
+                        border = glassSpecularBorder(emphasis = 1.05f)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -287,11 +295,11 @@ fun TimerScreen(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(20.dp))
                         .clickable { showGoalDialog = true },
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                    shape = RoundedCornerShape(20.dp),
+                    color = glassFillColor(),
+                    border = glassSpecularBorder(accent = MaterialTheme.colorScheme.primary)
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -489,9 +497,13 @@ fun TimerScreen(
 
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f))
+                    shape = RoundedCornerShape(30.dp),
+                    color = glassFillColor(0.58f),
+                    border = glassSpecularBorder(
+                        accent = MaterialTheme.colorScheme.primary,
+                        width = 1.dp,
+                        emphasis = 1.2f
+                    )
                 ) {
                     Column(
                         modifier = Modifier
@@ -755,9 +767,9 @@ fun TimerScreen(
                 // Unified Session Tag & Lock Options Card
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                    shape = RoundedCornerShape(26.dp),
+                    color = glassFillColor(),
+                    border = glassSpecularBorder()
                 ) {
                     Column(
                         modifier = Modifier
@@ -1040,8 +1052,12 @@ fun TimerScreen(
                     }
                 }
 
-                // Primary Start Focus CTA
-                Button(
+                // Primary Start Focus CTA (iOS Liquid Glass Capsule)
+                GlassPillButton(
+                    text = strings.startFocusLock,
+                    icon = Icons.Rounded.Lock,
+                    height = 56.dp,
+                    modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         val labelToUse = if (isCustomLabel) {
                             customLabel.ifBlank { strings.presetStudy }
@@ -1058,30 +1074,8 @@ fun TimerScreen(
                             cycleRounds = cycleRounds,
                             breakMinutes = breakMinutes
                         )
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = strings.startFocusLock,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                    }
+                )
             }
         }
     }
