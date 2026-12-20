@@ -12,7 +12,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,12 +23,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import com.focus.app.util.rememberAppIcon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Home
@@ -106,6 +113,7 @@ class AppBlockedActivity : ComponentActivity() {
                 val totalAttempts = rule?.blockedAttemptsTotal ?: 0
 
                 AppBlockedScreen(
+                    packageName = rule?.packageName.orEmpty(),
                     appName = appName,
                     unlockText = unlockText,
                     scheduleText = scheduleText,
@@ -142,6 +150,7 @@ class AppBlockedActivity : ComponentActivity() {
 
 @Composable
 private fun AppBlockedScreen(
+    packageName: String,
     appName: String,
     unlockText: String,
     scheduleText: String,
@@ -196,19 +205,59 @@ private fun AppBlockedScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                val appIcon = rememberAppIcon(packageName)
                 Box(
                     modifier = Modifier
-                        .size(84.dp)
-                        .scale(pulseScale)
-                        .background(errorColor.copy(alpha = 0.14f), CircleShape),
+                        .size(92.dp)
+                        .scale(pulseScale),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Block,
-                        contentDescription = null,
-                        tint = errorColor,
-                        modifier = Modifier.size(44.dp)
-                    )
+                    Surface(
+                        modifier = Modifier
+                            .size(84.dp)
+                            .border(2.5.dp, errorColor.copy(alpha = 0.65f), RoundedCornerShape(24.dp)),
+                        shape = RoundedCornerShape(24.dp),
+                        color = errorColor.copy(alpha = 0.14f)
+                    ) {
+                        if (appIcon != null) {
+                            Image(
+                                bitmap = appIcon,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(24.dp))
+                            )
+                        } else {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Block,
+                                    contentDescription = null,
+                                    tint = errorColor,
+                                    modifier = Modifier.size(44.dp)
+                                )
+                            }
+                        }
+                    }
+                    if (appIcon != null) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .offset(x = 2.dp, y = 2.dp)
+                                .size(30.dp)
+                                .background(MaterialTheme.colorScheme.surface, CircleShape)
+                                .padding(3.dp)
+                                .background(errorColor, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Block,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
                 }
 
                 Text(
