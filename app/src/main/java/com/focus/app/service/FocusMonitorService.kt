@@ -25,11 +25,15 @@ import com.focus.app.FocusApplication
 import com.focus.app.R
 import com.focus.app.alarm.FocusAlarmScheduler
 import com.focus.app.data.ActiveSessionState
+import com.focus.app.data.AppBlockRule
 import com.focus.app.data.FocusRepository
 import com.focus.app.data.SessionPhase
 import com.focus.app.data.SessionStatus
+import com.focus.app.ui.AppBlockedActivity
 import com.focus.app.ui.FocusLockActivity
+import com.focus.app.ui.MainActivity
 import com.focus.app.util.AllowedAppsHelper
+import com.focus.app.util.AppBlockHelper
 import com.focus.app.util.PermissionsHelper
 import com.focus.app.util.TimeFormatters
 import com.focus.app.widget.FocusWidgetProvider
@@ -40,7 +44,11 @@ class FocusMonitorService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var allowedPackages: Set<String> = emptySet()
     private var lastLockLaunchMillis = 0L
+    private var lastBlockLaunchMillis = 0L
+    private var lastBlockedPkg: String? = null
+    private var lastBlockedCountMillis = 0L
     private var lastCountdownTickSecond = -1L
+    private var lastBlockerNotifCount = -1
     private var isMonitoring = false
 
     private val monitorRunnable = object : Runnable {
@@ -48,29 +56,37 @@ class FocusMonitorService : Service() {
             if (!isMonitoring) return
 
             val state = repository.activeSession.value
-            if (!state.isActive) {
+            if (state.isActive) {
+                repository.updateActiveRemainingSeconds()
+                val updated = repository.activeSession.value
+
+                if (updated.remainingSeconds <= 0L) {
+                    handlePhaseTimeout(updated)
+                    return
+                }
+
+                if (updated.remainingSeconds != lastCountdownTickSecond) {
+                    lastCountdownTickSecond = updated.remainingSeconds
+                    val nm = getSystemService(NotificationManager::class.java)
+                    nm.notify(NOTIFICATION_ID, buildNotification(updated))
+                }
+
+                if (updated.phase == SessionPhase.FOCUS) {
+                    enforcePhoneAndSmsOnlyLock()
+                }
+                handler.postDelayed(this, POLL_INTERVAL_MS)
+            } else if (repository.hasEnabledBlockRules()) {
+                val enabledCount = repository.blockRules.value.count { it.isEnabled }
+                if (enabledCount != lastBlockerNotifCount) {
+                    lastBlockerNotifCount = enabledCount
+                    val nm = getSystemService(NotificationManager::class.java)
+                    nm.notify(NOTIFICATION_ID, buildBlockerNotification(enabledCount))
+                }
+                enforceWeeklyAppBlocks()
+                handler.postDelayed(this, BLOCKER_POLL_INTERVAL_MS)
+            } else {
                 stopFocusMonitoring()
-                return
             }
-
-            repository.updateActiveRemainingSeconds()
-            val updated = repository.activeSession.value
-
-            if (updated.remainingSeconds <= 0L) {
-                handlePhaseTimeout(updated)
-                return
-            }
-
-            if (updated.remainingSeconds != lastCountdownTickSecond) {
-                lastCountdownTickSecond = updated.remainingSeconds
-                val nm = getSystemService(NotificationManager::class.java)
-                nm.notify(NOTIFICATION_ID, buildNotification(updated))
-            }
-
-            if (updated.phase == SessionPhase.FOCUS) {
-                enforcePhoneAndSmsOnlyLock()
-            }
-            handler.postDelayed(this, POLL_INTERVAL_MS)
         }
     }
 
@@ -119,17 +135,40 @@ class FocusMonitorService : Service() {
 
             ACTION_RESUME_SESSION, null -> {
                 val active = repository.activeSession.value
-                if (!active.isActive) {
+                if (active.isActive) {
+                    refreshAllowedPackages()
+                    if (active.dndEnabled && active.phase == SessionPhase.FOCUS) {
+                        enableFocusDnd()
+                    }
+                    startForeground(NOTIFICATION_ID, buildNotification(active))
+                    startLoop()
+                    FocusWidgetProvider.refreshAllWidgets(this)
+                } else if (repository.hasEnabledBlockRules()) {
+                    val count = repository.blockRules.value.count { it.isEnabled }
+                    lastBlockerNotifCount = count
+                    startForeground(NOTIFICATION_ID, buildBlockerNotification(count))
+                    startLoop()
+                } else {
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                refreshAllowedPackages()
-                if (active.dndEnabled && active.phase == SessionPhase.FOCUS) {
-                    enableFocusDnd()
+            }
+
+            ACTION_SYNC_BLOCKER -> {
+                val active = repository.activeSession.value
+                if (active.isActive) {
+                    refreshAllowedPackages()
+                    startForeground(NOTIFICATION_ID, buildNotification(active))
+                    startLoop()
+                } else if (repository.hasEnabledBlockRules()) {
+                    val count = repository.blockRules.value.count { it.isEnabled }
+                    lastBlockerNotifCount = count
+                    startForeground(NOTIFICATION_ID, buildBlockerNotification(count))
+                    startLoop()
+                } else {
+                    stopFocusMonitoring()
+                    return START_NOT_STICKY
                 }
-                startForeground(NOTIFICATION_ID, buildNotification(active))
-                startLoop()
-                FocusWidgetProvider.refreshAllWidgets(this)
             }
 
             ACTION_SKIP_BREAK -> {
@@ -170,7 +209,7 @@ class FocusMonitorService : Service() {
                 repository.finishActiveSession(SessionStatus.CANCELLED, reason)
                 restoreDndIfNeeded()
                 FocusWidgetProvider.refreshAllWidgets(this)
-                stopFocusMonitoring()
+                transitionToBlockerOrStop()
             }
         }
 
@@ -198,6 +237,18 @@ class FocusMonitorService : Service() {
         handler.removeCallbacks(monitorRunnable)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    private fun transitionToBlockerOrStop() {
+        if (repository.hasEnabledBlockRules()) {
+            val count = repository.blockRules.value.count { it.isEnabled }
+            lastBlockerNotifCount = count
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.notify(NOTIFICATION_ID, buildBlockerNotification(count))
+            startLoop()
+        } else {
+            stopFocusMonitoring()
+        }
     }
 
     private fun handlePhaseTimeout(state: ActiveSessionState) {
@@ -253,10 +304,6 @@ class FocusMonitorService : Service() {
         val savedSession = repository.finishActiveSession(SessionStatus.COMPLETED)
         restoreDndIfNeeded()
         FocusWidgetProvider.refreshAllWidgets(this)
-        isMonitoring = false
-        handler.removeCallbacks(monitorRunnable)
-        stopForeground(STOP_FOREGROUND_REMOVE)
-
         if (savedSession != null) {
             val ringIntent = Intent(this, AlarmRingService::class.java).apply {
                 action = AlarmRingService.ACTION_START_ALARM_RING
@@ -273,7 +320,7 @@ class FocusMonitorService : Service() {
             ContextCompat.startForegroundService(this, ringIntent)
         }
 
-        stopSelf()
+        transitionToBlockerOrStop()
     }
 
     private fun enforcePhoneAndSmsOnlyLock() {
@@ -289,6 +336,50 @@ class FocusMonitorService : Service() {
         if (allowedPackages.contains(foregroundPkg)) return
 
         bringLockScreenToFront(force = false)
+    }
+
+    private fun enforceWeeklyAppBlocks() {
+        if (!PermissionsHelper.hasUsageStatsPermission(this)) return
+        if (!Settings.canDrawOverlays(this)) return
+
+        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (!powerManager.isInteractive) return
+
+        val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        if (keyguardManager.isKeyguardLocked) return
+
+        val foregroundPkg = detectForegroundPackage() ?: return
+        if (foregroundPkg == packageName) return
+
+        val now = System.currentTimeMillis()
+        val matchingRule = repository.blockRules.value.firstOrNull { rule ->
+            rule.packageName == foregroundPkg && AppBlockHelper.isCurrentlyBlocked(rule, now)
+        } ?: return
+
+        if (now - lastBlockLaunchMillis < BLOCK_RELAUNCH_COOLDOWN_MS) return
+        lastBlockLaunchMillis = now
+
+        if (foregroundPkg != lastBlockedPkg || now - lastBlockedCountMillis > BLOCK_ATTEMPT_COOLDOWN_MS) {
+            lastBlockedPkg = foregroundPkg
+            lastBlockedCountMillis = now
+            repository.recordBlockedAttempt(matchingRule.id)
+        }
+
+        launchBlockedOverlay(matchingRule)
+    }
+
+    private fun launchBlockedOverlay(rule: AppBlockRule) {
+        val blockedIntent = Intent(this, AppBlockedActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+            )
+            putExtra(AppBlockedActivity.EXTRA_RULE_ID, rule.id)
+            putExtra(AppBlockedActivity.EXTRA_APP_NAME, rule.appName)
+        }
+        runCatching { startActivity(blockedIntent) }
     }
 
     private fun detectForegroundPackage(): String? {
@@ -456,6 +547,38 @@ class FocusMonitorService : Service() {
         return builder.build()
     }
 
+    private fun buildBlockerNotification(enabledRulesCount: Int): Notification {
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            putExtra(MainActivity.EXTRA_OPEN_TAB, 1)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            NOTIFICATION_ID + 10,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val isPersian = repository.preferences.value.isPersian
+        val title = if (isPersian) "محافظ هفتگی برنامه‌ها فعاله" else "Weekly App Blocker Active"
+        val content = if (isPersian) {
+            "$enabledRulesCount برنامه طبق برنامه هفتگی تحت مراقبته"
+        } else {
+            "Monitoring $enabledRulesCount scheduled app rule(s)"
+        }
+
+        return NotificationCompat.Builder(this, FocusApplication.CHANNEL_BLOCKER)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(content)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setContentIntent(pendingIntent)
+            .build()
+    }
+
     override fun onDestroy() {
         isMonitoring = false
         handler.removeCallbacks(monitorRunnable)
@@ -469,6 +592,7 @@ class FocusMonitorService : Service() {
         const val ACTION_SKIP_BREAK = "com.focus.app.ACTION_SKIP_BREAK"
         const val ACTION_REFRESH_ALLOWED = "com.focus.app.ACTION_REFRESH_ALLOWED"
         const val ACTION_TOGGLE_DND = "com.focus.app.ACTION_TOGGLE_DND"
+        const val ACTION_SYNC_BLOCKER = "com.focus.app.ACTION_SYNC_BLOCKER"
 
         const val EXTRA_LABEL = "extra_label"
         const val EXTRA_DURATION_MINUTES = "extra_duration_minutes"
@@ -483,6 +607,9 @@ class FocusMonitorService : Service() {
 
         private const val NOTIFICATION_ID = 1001
         private const val POLL_INTERVAL_MS = 450L
+        private const val BLOCKER_POLL_INTERVAL_MS = 800L
         private const val LOCK_RELAUNCH_COOLDOWN_MS = 900L
+        private const val BLOCK_RELAUNCH_COOLDOWN_MS = 900L
+        private const val BLOCK_ATTEMPT_COOLDOWN_MS = 3500L
     }
 }

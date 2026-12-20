@@ -2,6 +2,7 @@ package com.focus.app.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.focus.app.util.AppBlockHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +25,9 @@ class FocusRepository(context: Context) {
     private val _alarms = MutableStateFlow<List<FocusAlarm>>(emptyList())
     val alarms: StateFlow<List<FocusAlarm>> = _alarms.asStateFlow()
 
+    private val _blockRules = MutableStateFlow<List<AppBlockRule>>(emptyList())
+    val blockRules: StateFlow<List<AppBlockRule>> = _blockRules.asStateFlow()
+
     private val _stats = MutableStateFlow(FocusStats())
     val stats: StateFlow<FocusStats> = _stats.asStateFlow()
 
@@ -44,6 +48,7 @@ class FocusRepository(context: Context) {
         val loadedSessions = db.getAllSessions()
         _sessions.value = loadedSessions
         _alarms.value = db.getAllAlarms()
+        _blockRules.value = db.getAllBlockRules()
         _stats.value = computeStats(loadedSessions)
         _activeSession.value = loadActiveSession()
     }
@@ -292,6 +297,32 @@ class FocusRepository(context: Context) {
     fun getAlarmById(alarmId: Long): FocusAlarm? = db.getAlarmById(alarmId)
 
     fun getAllAlarms(): List<FocusAlarm> = db.getAllAlarms()
+
+    fun saveBlockRule(rule: AppBlockRule): AppBlockRule {
+        val id = db.upsertBlockRule(rule)
+        val refreshed = db.getAllBlockRules()
+        _blockRules.value = refreshed
+        return refreshed.firstOrNull { it.id == id } ?: rule.copy(id = id)
+    }
+
+    fun setBlockRuleEnabled(ruleId: Long, enabled: Boolean) {
+        db.setBlockRuleEnabled(ruleId, enabled)
+        _blockRules.value = db.getAllBlockRules()
+    }
+
+    fun deleteBlockRule(ruleId: Long) {
+        db.deleteBlockRule(ruleId)
+        _blockRules.value = db.getAllBlockRules()
+    }
+
+    fun recordBlockedAttempt(ruleId: Long) {
+        db.recordBlockedAttempt(ruleId, AppBlockHelper.todayDayKey())
+        _blockRules.value = db.getAllBlockRules()
+    }
+
+    fun getAllBlockRules(): List<AppBlockRule> = db.getAllBlockRules()
+
+    fun hasEnabledBlockRules(): Boolean = _blockRules.value.any { it.isEnabled }
 
     fun deleteSession(sessionId: Long) {
         db.deleteSession(sessionId)

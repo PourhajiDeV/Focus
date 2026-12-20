@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Tune
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.focus.app.ui.components.HeartRainOverlay
 import com.focus.app.ui.components.UpdateStatusDialog
 import com.focus.app.ui.screens.AlarmsScreen
+import com.focus.app.ui.screens.BlockerScreen
 import com.focus.app.ui.screens.HistoryScreen
 import com.focus.app.ui.screens.SettingsScreen
 import com.focus.app.ui.screens.TimerScreen
@@ -54,10 +56,12 @@ private data class NavDestination(
 class MainActivity : ComponentActivity() {
 
     private val viewModel: FocusViewModel by viewModels()
+    private val pendingTab = androidx.compose.runtime.mutableIntStateOf(-1)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        pendingTab.intValue = intent?.getIntExtra(EXTRA_OPEN_TAB, -1) ?: -1
 
         setContent {
             val prefs by viewModel.preferences.collectAsState()
@@ -76,6 +80,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
+                viewModel.syncBlockerService()
                 viewModel.maybeAutoCheckUpdatesOnLaunch()
             }
 
@@ -94,6 +99,8 @@ class MainActivity : ComponentActivity() {
             ) {
                 MainShell(
                     viewModel = viewModel,
+                    pendingOpenTab = pendingTab.intValue,
+                    onConsumePendingTab = { pendingTab.intValue = -1 },
                     onRequestNotificationPermission = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -104,9 +111,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val tab = intent.getIntExtra(EXTRA_OPEN_TAB, -1)
+        if (tab in 0..4) {
+            pendingTab.intValue = tab
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         viewModel.refreshPermissions()
+        viewModel.syncBlockerService()
         if (viewModel.activeSession.value.isActive &&
             viewModel.activeSession.value.remainingSeconds > 0L
         ) {
@@ -116,22 +133,35 @@ class MainActivity : ComponentActivity() {
             startActivity(lockIntent)
         }
     }
+
+    companion object {
+        const val EXTRA_OPEN_TAB = "extra_open_tab"
+    }
 }
 
 @Composable
 private fun MainShell(
     viewModel: FocusViewModel,
+    pendingOpenTab: Int,
+    onConsumePendingTab: () -> Unit,
     onRequestNotificationPermission: () -> Unit
 ) {
     val strings = LocalStrings.current
     val destinations = listOf(
         NavDestination(strings.navFocus, Icons.Rounded.CenterFocusStrong),
+        NavDestination(strings.navBlocker, Icons.Rounded.Block),
         NavDestination(strings.navAlarms, Icons.Rounded.Alarm),
         NavDestination(strings.navHistory, Icons.Rounded.History),
         NavDestination(strings.navSettings, Icons.Rounded.Tune)
     )
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(pendingOpenTab) {
+        if (pendingOpenTab in 0..4) {
+            selectedTab = pendingOpenTab
+            onConsumePendingTab()
+        }
+    }
     val updateState by viewModel.updateState.collectAsState()
     val showHeartRain by viewModel.showHeartRain.collectAsState()
 
@@ -180,11 +210,15 @@ private fun MainShell(
             when (selectedTab) {
                 0 -> TimerScreen(
                     viewModel = viewModel,
-                    onOpenSettings = { selectedTab = 3 }
+                    onOpenSettings = { selectedTab = 4 }
                 )
-                1 -> AlarmsScreen(viewModel = viewModel)
-                2 -> HistoryScreen(viewModel = viewModel)
-                3 -> SettingsScreen(
+                1 -> BlockerScreen(
+                    viewModel = viewModel,
+                    onOpenSettings = { selectedTab = 4 }
+                )
+                2 -> AlarmsScreen(viewModel = viewModel)
+                3 -> HistoryScreen(viewModel = viewModel)
+                4 -> SettingsScreen(
                     viewModel = viewModel,
                     onRequestNotificationPermission = onRequestNotificationPermission
                 )

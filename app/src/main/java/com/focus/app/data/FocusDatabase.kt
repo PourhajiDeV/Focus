@@ -49,6 +49,32 @@ class FocusDatabase(context: Context) : SQLiteOpenHelper(
             )
             """.trimIndent()
         )
+
+        createBlockRulesTable(db)
+    }
+
+    private fun createBlockRulesTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TABLE_BLOCK_RULES (
+                $COL_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                $COL_PACKAGE_NAME TEXT NOT NULL UNIQUE,
+                $COL_APP_NAME TEXT NOT NULL,
+                $COL_IS_ENABLED INTEGER NOT NULL DEFAULT 1,
+                $COL_ALLOWED_DAYS_MASK INTEGER NOT NULL DEFAULT 0,
+                $COL_USE_TIME_WINDOW INTEGER NOT NULL DEFAULT 0,
+                $COL_START_HOUR INTEGER NOT NULL DEFAULT 14,
+                $COL_START_MINUTE INTEGER NOT NULL DEFAULT 0,
+                $COL_END_HOUR INTEGER NOT NULL DEFAULT 20,
+                $COL_END_MINUTE INTEGER NOT NULL DEFAULT 0,
+                $COL_STRICT_MODE INTEGER NOT NULL DEFAULT 0,
+                $COL_ATTEMPTS_TOTAL INTEGER NOT NULL DEFAULT 0,
+                $COL_ATTEMPTS_TODAY INTEGER NOT NULL DEFAULT 0,
+                $COL_LAST_BLOCKED_DAY TEXT NOT NULL DEFAULT '',
+                $COL_CREATED_AT INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -56,6 +82,9 @@ class FocusDatabase(context: Context) : SQLiteOpenHelper(
             db.execSQL("ALTER TABLE $TABLE_ALARMS ADD COLUMN $COL_CYCLE_ENABLED INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE $TABLE_ALARMS ADD COLUMN $COL_CYCLE_ROUNDS INTEGER NOT NULL DEFAULT 4")
             db.execSQL("ALTER TABLE $TABLE_ALARMS ADD COLUMN $COL_BREAK_MINUTES INTEGER NOT NULL DEFAULT 5")
+        }
+        if (oldVersion < 3) {
+            createBlockRulesTable(db)
         }
     }
 
@@ -232,12 +261,140 @@ class FocusDatabase(context: Context) : SQLiteOpenHelper(
         )
     }
 
+    @Synchronized
+    fun getAllBlockRules(): List<AppBlockRule> {
+        val list = mutableListOf<AppBlockRule>()
+        val cursor = readableDatabase.query(
+            TABLE_BLOCK_RULES,
+            null,
+            null,
+            null,
+            null,
+            null,
+            "$COL_CREATED_AT DESC"
+        )
+        cursor.use { c ->
+            while (c.moveToNext()) {
+                list.add(cursorToBlockRule(c))
+            }
+        }
+        return list
+    }
+
+    @Synchronized
+    fun upsertBlockRule(rule: AppBlockRule): Long {
+        val existingId = findBlockRuleIdByPackage(rule.packageName)
+        val values = blockRuleToValues(rule)
+        return if (rule.id > 0L) {
+            writableDatabase.update(TABLE_BLOCK_RULES, values, "$COL_ID = ?", arrayOf(rule.id.toString()))
+            rule.id
+        } else if (existingId != null) {
+            writableDatabase.update(TABLE_BLOCK_RULES, values, "$COL_ID = ?", arrayOf(existingId.toString()))
+            existingId
+        } else {
+            writableDatabase.insert(TABLE_BLOCK_RULES, null, values)
+        }
+    }
+
+    @Synchronized
+    fun deleteBlockRule(ruleId: Long) {
+        writableDatabase.delete(TABLE_BLOCK_RULES, "$COL_ID = ?", arrayOf(ruleId.toString()))
+    }
+
+    @Synchronized
+    fun setBlockRuleEnabled(ruleId: Long, enabled: Boolean) {
+        val values = ContentValues().apply {
+            put(COL_IS_ENABLED, if (enabled) 1 else 0)
+        }
+        writableDatabase.update(TABLE_BLOCK_RULES, values, "$COL_ID = ?", arrayOf(ruleId.toString()))
+    }
+
+    @Synchronized
+    fun recordBlockedAttempt(ruleId: Long, todayKey: String) {
+        val cursor = readableDatabase.query(
+            TABLE_BLOCK_RULES,
+            arrayOf(COL_ATTEMPTS_TOTAL, COL_ATTEMPTS_TODAY, COL_LAST_BLOCKED_DAY),
+            "$COL_ID = ?",
+            arrayOf(ruleId.toString()),
+            null,
+            null,
+            null
+        )
+        cursor.use { c ->
+            if (!c.moveToFirst()) return
+            val total = c.getInt(0) + 1
+            val prevDay = c.getString(2) ?: ""
+            val today = if (prevDay == todayKey) c.getInt(1) + 1 else 1
+            val values = ContentValues().apply {
+                put(COL_ATTEMPTS_TOTAL, total)
+                put(COL_ATTEMPTS_TODAY, today)
+                put(COL_LAST_BLOCKED_DAY, todayKey)
+            }
+            writableDatabase.update(TABLE_BLOCK_RULES, values, "$COL_ID = ?", arrayOf(ruleId.toString()))
+        }
+    }
+
+    private fun findBlockRuleIdByPackage(packageName: String): Long? {
+        val cursor = readableDatabase.query(
+            TABLE_BLOCK_RULES,
+            arrayOf(COL_ID),
+            "$COL_PACKAGE_NAME = ?",
+            arrayOf(packageName),
+            null,
+            null,
+            null
+        )
+        cursor.use { c ->
+            return if (c.moveToFirst()) c.getLong(0) else null
+        }
+    }
+
+    private fun blockRuleToValues(rule: AppBlockRule): ContentValues {
+        return ContentValues().apply {
+            put(COL_PACKAGE_NAME, rule.packageName)
+            put(COL_APP_NAME, rule.appName)
+            put(COL_IS_ENABLED, if (rule.isEnabled) 1 else 0)
+            put(COL_ALLOWED_DAYS_MASK, rule.allowedDaysMask)
+            put(COL_USE_TIME_WINDOW, if (rule.useTimeWindow) 1 else 0)
+            put(COL_START_HOUR, rule.allowedStartHour)
+            put(COL_START_MINUTE, rule.allowedStartMinute)
+            put(COL_END_HOUR, rule.allowedEndHour)
+            put(COL_END_MINUTE, rule.allowedEndMinute)
+            put(COL_STRICT_MODE, if (rule.strictMode) 1 else 0)
+            put(COL_ATTEMPTS_TOTAL, rule.blockedAttemptsTotal)
+            put(COL_ATTEMPTS_TODAY, rule.blockedAttemptsToday)
+            put(COL_LAST_BLOCKED_DAY, rule.lastBlockedDayKey)
+            put(COL_CREATED_AT, rule.createdAtMillis)
+        }
+    }
+
+    private fun cursorToBlockRule(c: android.database.Cursor): AppBlockRule {
+        return AppBlockRule(
+            id = c.getLong(c.getColumnIndexOrThrow(COL_ID)),
+            packageName = c.getString(c.getColumnIndexOrThrow(COL_PACKAGE_NAME)),
+            appName = c.getString(c.getColumnIndexOrThrow(COL_APP_NAME)),
+            isEnabled = c.getInt(c.getColumnIndexOrThrow(COL_IS_ENABLED)) == 1,
+            allowedDaysMask = c.getInt(c.getColumnIndexOrThrow(COL_ALLOWED_DAYS_MASK)),
+            useTimeWindow = c.getInt(c.getColumnIndexOrThrow(COL_USE_TIME_WINDOW)) == 1,
+            allowedStartHour = c.getInt(c.getColumnIndexOrThrow(COL_START_HOUR)),
+            allowedStartMinute = c.getInt(c.getColumnIndexOrThrow(COL_START_MINUTE)),
+            allowedEndHour = c.getInt(c.getColumnIndexOrThrow(COL_END_HOUR)),
+            allowedEndMinute = c.getInt(c.getColumnIndexOrThrow(COL_END_MINUTE)),
+            strictMode = c.getInt(c.getColumnIndexOrThrow(COL_STRICT_MODE)) == 1,
+            blockedAttemptsTotal = c.getInt(c.getColumnIndexOrThrow(COL_ATTEMPTS_TOTAL)),
+            blockedAttemptsToday = c.getInt(c.getColumnIndexOrThrow(COL_ATTEMPTS_TODAY)),
+            lastBlockedDayKey = c.getString(c.getColumnIndexOrThrow(COL_LAST_BLOCKED_DAY)),
+            createdAtMillis = c.getLong(c.getColumnIndexOrThrow(COL_CREATED_AT))
+        )
+    }
+
     companion object {
         private const val DATABASE_NAME = "focus_local.db"
-        private const val DATABASE_VERSION = 2
+        private const val DATABASE_VERSION = 3
 
         private const val TABLE_SESSIONS = "focus_sessions"
         private const val TABLE_ALARMS = "focus_alarms"
+        private const val TABLE_BLOCK_RULES = "app_block_rules"
 
         private const val COL_ID = "id"
         private const val COL_LABEL = "label"
@@ -261,5 +418,18 @@ class FocusDatabase(context: Context) : SQLiteOpenHelper(
         private const val COL_CYCLE_ROUNDS = "cycle_rounds"
         private const val COL_BREAK_MINUTES = "break_minutes"
         private const val COL_CREATED_AT = "created_at"
+
+        private const val COL_PACKAGE_NAME = "package_name"
+        private const val COL_APP_NAME = "app_name"
+        private const val COL_ALLOWED_DAYS_MASK = "allowed_days_mask"
+        private const val COL_USE_TIME_WINDOW = "use_time_window"
+        private const val COL_START_HOUR = "start_hour"
+        private const val COL_START_MINUTE = "start_minute"
+        private const val COL_END_HOUR = "end_hour"
+        private const val COL_END_MINUTE = "end_minute"
+        private const val COL_STRICT_MODE = "strict_mode"
+        private const val COL_ATTEMPTS_TOTAL = "attempts_total"
+        private const val COL_ATTEMPTS_TODAY = "attempts_today"
+        private const val COL_LAST_BLOCKED_DAY = "last_blocked_day"
     }
 }

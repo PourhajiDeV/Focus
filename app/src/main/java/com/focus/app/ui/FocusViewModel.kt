@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.focus.app.FocusApplication
 import com.focus.app.alarm.FocusAlarmScheduler
 import com.focus.app.data.ActiveSessionState
+import com.focus.app.data.AppBlockRule
 import com.focus.app.data.AppPreferences
 import com.focus.app.data.AppThemeMode
 import com.focus.app.data.DailyFocusPoint
@@ -58,6 +59,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
     val sessions: StateFlow<List<FocusSession>> = repository.sessions
     val alarms: StateFlow<List<FocusAlarm>> = repository.alarms
+    val blockRules: StateFlow<List<AppBlockRule>> = repository.blockRules
     val stats: StateFlow<FocusStats> = repository.stats
     val preferences: StateFlow<AppPreferences> = repository.preferences
     val activeSession: StateFlow<ActiveSessionState> = repository.activeSession
@@ -358,5 +360,31 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     fun dismissUpdateDialog() {
         if (_updateState.value is UpdateUiState.Downloading) return
         _updateState.value = UpdateUiState.Idle
+    }
+
+    fun saveBlockRule(rule: AppBlockRule) {
+        repository.saveBlockRule(rule)
+        syncBlockerService()
+    }
+
+    fun setBlockRuleEnabled(ruleId: Long, enabled: Boolean) {
+        repository.setBlockRuleEnabled(ruleId, enabled)
+        syncBlockerService()
+    }
+
+    fun deleteBlockRule(ruleId: Long) {
+        repository.deleteBlockRule(ruleId)
+        syncBlockerService()
+    }
+
+    fun syncBlockerService() {
+        val intent = Intent(appContext, FocusMonitorService::class.java).apply {
+            action = FocusMonitorService.ACTION_SYNC_BLOCKER
+        }
+        if (repository.activeSession.value.isActive || repository.hasEnabledBlockRules()) {
+            runCatching { ContextCompat.startForegroundService(appContext, intent) }
+        } else {
+            runCatching { appContext.stopService(intent) }
+        }
     }
 }

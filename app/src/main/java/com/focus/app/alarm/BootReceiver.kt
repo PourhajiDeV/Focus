@@ -35,7 +35,18 @@ class BootReceiver : BroadcastReceiver() {
                 ContextCompat.startForegroundService(context, resumeIntent)
             } else {
                 repo.finishActiveSession(SessionStatus.COMPLETED)
+                if (repo.hasEnabledBlockRules()) {
+                    val syncIntent = Intent(context, FocusMonitorService::class.java).apply {
+                        this.action = FocusMonitorService.ACTION_SYNC_BLOCKER
+                    }
+                    ContextCompat.startForegroundService(context, syncIntent)
+                }
             }
+        } else if (repo.hasEnabledBlockRules()) {
+            val syncIntent = Intent(context, FocusMonitorService::class.java).apply {
+                this.action = FocusMonitorService.ACTION_SYNC_BLOCKER
+            }
+            ContextCompat.startForegroundService(context, syncIntent)
         }
     }
 }

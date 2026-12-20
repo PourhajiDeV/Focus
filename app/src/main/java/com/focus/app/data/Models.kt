@@ -100,6 +100,24 @@ data class FocusStats(
     val weeklyMinutesTotal: Long = 0L
 )
 
+data class AppBlockRule(
+    val id: Long = 0L,
+    val packageName: String,
+    val appName: String,
+    val isEnabled: Boolean = true,
+    val allowedDaysMask: Int = 0, // Bit 0 = Monday .. Bit 6 = Sunday; 0 = blocked every day
+    val useTimeWindow: Boolean = false,
+    val allowedStartHour: Int = 14,
+    val allowedStartMinute: Int = 0,
+    val allowedEndHour: Int = 20,
+    val allowedEndMinute: Int = 0,
+    val strictMode: Boolean = false,
+    val blockedAttemptsTotal: Int = 0,
+    val blockedAttemptsToday: Int = 0,
+    val lastBlockedDayKey: String = "",
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
 data class AppPreferences(
     val themeMode: AppThemeMode = AppThemeMode.AUTO,
     val isPersian: Boolean = true,
