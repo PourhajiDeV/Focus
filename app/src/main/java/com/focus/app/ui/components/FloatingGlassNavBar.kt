@@ -91,9 +91,9 @@ fun FloatingGlassNavBar(
                 .height(66.dp)
                 .realGlassBlur(
                     shape = CircleShape,
-                    blurRadius = 30.dp,
-                    tintAlpha = if (spec.isDark) 0.48f else 0.56f,
-                    noiseFactor = 0.05f,
+                    blurRadius = 18.dp,
+                    tintAlpha = if (spec.isDark) 0.58f else 0.70f,
+                    noiseFactor = 0f,
                     hazeStateOverride = hazeState
                 ),
             shape = CircleShape,
