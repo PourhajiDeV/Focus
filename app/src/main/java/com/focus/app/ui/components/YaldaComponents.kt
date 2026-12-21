@@ -258,6 +258,8 @@ fun YaldaSpecialPopup(
     var durationMs by remember { mutableIntStateOf(254_720) }
     var savedNotice by remember { mutableStateOf(false) }
     var lockedNotice by remember { mutableStateOf(false) }
+    var mustChooseNotice by remember { mutableStateOf(false) }
+    val hasChosenGift = selectedGiftChoice == 1 || selectedGiftChoice == 2
 
     val mediaPlayer = remember {
         runCatching {
@@ -301,6 +303,13 @@ fun YaldaSpecialPopup(
         }
     }
 
+    LaunchedEffect(mustChooseNotice) {
+        if (mustChooseNotice) {
+            delay(2000L)
+            mustChooseNotice = false
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             runCatching {
@@ -326,8 +335,14 @@ fun YaldaSpecialPopup(
     val option3Label = "کلی ماچ (اجباری)"
 
     Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        onDismissRequest = {
+            if (hasChosenGift) onDismiss() else mustChooseNotice = true
+        },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = hasChosenGift,
+            dismissOnClickOutside = false
+        )
     ) {
         Surface(
             modifier = Modifier
@@ -511,6 +526,7 @@ fun YaldaSpecialPopup(
                     isLocked = false,
                     onClick = {
                         onSelectGiftChoice(1)
+                        mustChooseNotice = false
                         savedNotice = true
                     }
                 )
@@ -524,6 +540,7 @@ fun YaldaSpecialPopup(
                     isLocked = false,
                     onClick = {
                         onSelectGiftChoice(2)
+                        mustChooseNotice = false
                         savedNotice = true
                     }
                 )
@@ -538,7 +555,14 @@ fun YaldaSpecialPopup(
                     onClick = { lockedNotice = true }
                 )
 
-                if (lockedNotice) {
+                if (mustChooseNotice && !hasChosenGift) {
+                    Text(
+                        text = "اول بین گزینه ۱ و ۲ یکی رو انتخاب کن تا صفحه بسته بشه!",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = YaldaGold,
+                        textAlign = TextAlign.Center
+                    )
+                } else if (lockedNotice) {
                     Text(
                         text = "این یکی دیگه از قبل رزرو شده و اصلاً قابل لغو نیست!",
                         style = MaterialTheme.typography.labelSmall,
@@ -559,6 +583,10 @@ fun YaldaSpecialPopup(
                 // Action Buttons
                 Button(
                     onClick = {
+                        if (!hasChosenGift) {
+                            mustChooseNotice = true
+                            return@Button
+                        }
                         val picked = if (selectedGiftChoice == 2) option2Label else option1Label
                         val shareText = "انتخاب من برای شب یلدا:\n- $picked\n- $option3Label"
                         val sendIntent = Intent(Intent.ACTION_SEND).apply {
@@ -574,7 +602,7 @@ fun YaldaSpecialPopup(
                         .fillMaxWidth()
                         .height(48.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = YaldaRuby,
+                        containerColor = if (hasChosenGift) YaldaRuby else YaldaRuby.copy(alpha = 0.45f),
                         contentColor = Color.White
                     )
                 ) {
@@ -591,16 +619,31 @@ fun YaldaSpecialPopup(
                 }
 
                 OutlinedButton(
-                    onClick = onDismiss,
+                    onClick = {
+                        if (hasChosenGift) onDismiss() else mustChooseNotice = true
+                    },
                     shape = CircleShape,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                    border = BorderStroke(
+                        1.dp,
+                        if (hasChosenGift) Color.White.copy(alpha = 0.28f)
+                        else Color.White.copy(alpha = 0.14f)
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(44.dp)
                 ) {
+                    if (!hasChosenGift) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = Color(0xFFD9A6B2),
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
                     Text(
-                        text = "بستن",
-                        color = Color(0xFFFFE4EA)
+                        text = if (hasChosenGift) "بستن" else "اول هدیه رو انتخاب کن",
+                        color = if (hasChosenGift) Color(0xFFFFE4EA) else Color(0xFFD9A6B2)
                     )
                 }
             }

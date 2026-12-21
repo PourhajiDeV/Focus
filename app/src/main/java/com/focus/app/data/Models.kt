@@ -131,7 +131,7 @@ data class AppPreferences(
     val autoCheckUpdates: Boolean = true,
     val antiImpulseGuardEnabled: Boolean = true,
     val specialEditionUnlocked: Boolean = false,
-    val yaldaGiftChoice: Int = 1,
+    val yaldaGiftChoice: Int = 0,
     val yaldaPopupShown: Boolean = false,
     val extraAllowedPackages: Set<String> = emptySet()
 )

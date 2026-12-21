@@ -450,7 +450,7 @@ class FocusRepository(context: Context) {
             autoCheckUpdates = prefs.getBoolean(KEY_AUTO_CHECK_UPDATES, true),
             antiImpulseGuardEnabled = prefs.getBoolean(KEY_ANTI_IMPULSE_GUARD, true),
             specialEditionUnlocked = prefs.getBoolean(KEY_SPECIAL_EDITION_UNLOCKED, false),
-            yaldaGiftChoice = prefs.getInt(KEY_YALDA_GIFT_CHOICE, 1).coerceIn(1, 2),
+            yaldaGiftChoice = prefs.getInt(KEY_YALDA_GIFT_CHOICE, 0).coerceIn(0, 2),
             yaldaPopupShown = prefs.getBoolean(KEY_YALDA_POPUP_SHOWN, false),
             extraAllowedPackages = prefs.getStringSet(KEY_EXTRA_ALLOWED_PACKAGES, emptySet())
                 ?.toSet() ?: emptySet()
